@@ -38,7 +38,8 @@ fn pilih(l: Box<dyn Iterator<Item = Config> + '_>, bening: bool) -> Option<Confi
 }
 pub fn buat(el: &ActiveEventLoop, attr: WindowAttributes, bening: bool) -> Result<(Rc<Window>, LayarGl, OpenGl), String> {
     let cetak = |e: &dyn std::fmt::Display| format!("OpenGL: {e}");
-    let t = ConfigTemplateBuilder::new().with_alpha_size(if bening { 8 } else { 0 });
+    // Mac hanya membuat permukaannya tembus pandang kalau diminta di sini; di Linux permintaan yang sama bisa menolak semua pilihan.
+    let t = ConfigTemplateBuilder::new().with_alpha_size(if bening { 8 } else { 0 }).with_transparency(bening && cfg!(target_os = "macos"));
     let (win, cfg) = DisplayBuilder::new().with_window_attributes(Some(attr.with_transparent(bening))).build(el, t, |l| pilih(l, bening).expect("OpenGL")).map_err(|e| cetak(&e))?;
     let win = Rc::new(win.ok_or("OpenGL")?);
     let h = win.window_handle().map_err(|e| cetak(&e))?.as_raw();
