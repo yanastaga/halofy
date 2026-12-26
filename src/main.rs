@@ -80,6 +80,7 @@ fn main() {
     let p = pusat::Pusat::baru(tx);
     hemat::siapkan();
     soloist::siapkan();
+    std::thread::spawn(cover::buang_simpanan);
     if !soloist::nyala() {
         hemat::buka()
     }

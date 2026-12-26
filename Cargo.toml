@@ -1,6 +1,6 @@
 [package]
 name = "halofy"
-version = "4.6.1"
+version = "5.0.0"
 description = "A glass music player for Spotify Premium on Windows, Mac and Linux, in pure Rust"
 license = "MIT"
 repository = "https://github.com/yanastaga/halofy"

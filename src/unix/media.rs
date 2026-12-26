@@ -62,7 +62,7 @@ mod isi {
             let _ = kunci(&self.p.tombol).send(c);
         }
         fn kini(&self) -> i64 {
-            self.d.pos + if self.d.status == "PLAYING" { kini() - self.d.at } else { 0 }
+            self.d.pos + if self.d.maju() { kini() - self.d.at } else { 0 }
         }
         fn ke(&self, us: i64) {
             self.suruh(format!("seek {}", (us / 1000).clamp(0, self.d.end.max(0))))

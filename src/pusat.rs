@@ -59,7 +59,14 @@ impl Pusat {
         if cari {
             // Lagu berganti: lirik dan cover besar langsung dicari, tidak menunggu jendela meminta.
             let e = d.clone();
-            std::thread::spawn(move || lirik::find(&e));
+            std::thread::spawn(move || {
+                lirik::find(&e);
+                // Lirik dua lagu berikutnya disiapkan juga, jadi waktu di-skip langsung ada.
+                if crate::soloist::nyala() {
+                    std::thread::sleep(std::time::Duration::from_millis(1200));
+                    crate::soloist::siapkan_lanjut()
+                }
+            });
             if !crate::soloist::nyala() {
                 std::thread::spawn(move || cover::art(&d, 0).is_ok());
             }

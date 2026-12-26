@@ -2324,13 +2324,12 @@ impl App {
                 kotak(w * 0.11, y, w * 0.78, h - y - 116.0 - h * 0.024)
             }
         };
-        let akhir = if self.d.artist.is_empty() { self.d.title.clone() } else { format!("{} · {}", self.d.title, self.d.artist) };
         let n = self.lahir().elapsed().as_secs_f64() * 1000.0;
         let p = self.geser.unwrap_or_else(|| self.mentah());
         let geser = self.geser.is_some() || self.st.tenang;
         let mut l = std::mem::take(&mut self.lirik);
         l.bar = self.naik.get(&id("bar-l")).map_or(1.0, |x| x.0);
-        self.gerak |= l.gambar(&self.k, q, (w, h), v, p, n, &akhir, geser);
+        self.gerak |= l.gambar(&self.k, q, (w, h), v, p, n, geser);
         self.gerak |= self.main && l.terisi(p);
         let (kena, bebas) = (std::mem::take(&mut l.kena), l.bebas.is_some());
         self.lirik = l;

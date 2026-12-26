@@ -4,7 +4,6 @@ use crate::lirik::{artis_utama, clean, norm};
 use regex::Regex;
 use serde_json::Value;
 use std::io::Read;
-use std::path::PathBuf;
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::time::Duration;
 
@@ -154,25 +153,11 @@ pub fn art(s: &Data, i: usize) -> Result<Option<(Arc<Gambar>, bool)>, String> {
     x.map(|x| load(&x.url).map(|g| (g, x.pas))).transpose()
 }
 
-// Simpanan di laptop: cover yang sudah pernah cocok langsung tersedia. Namanya sidik jari dari cover Spotify.
-const MAX: usize = 400;
-fn file(kecil: &[u8]) -> PathBuf {
-    sistem().join("simpanan").join(format!("{:x}.jpg", md5::compute(kecil)))
-}
-pub fn saved(kecil: &[u8]) -> Option<Vec<u8>> {
-    std::fs::read(file(kecil)).ok()
-}
-pub fn save(kecil: &[u8], besar: &[u8]) -> std::io::Result<()> {
-    let f = file(kecil);
-    let dir = f.parent().map(PathBuf::from).unwrap_or_default();
-    std::fs::create_dir_all(&dir)?;
-    crate::data::simpan(&f, besar)?;
-    let mut l: Vec<_> = std::fs::read_dir(&dir)?.flatten().filter(|e| e.path().extension().is_some_and(|x| x == "jpg")).filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect();
-    if l.len() > MAX {
-        l.sort();
-        for (_, p) in &l[..l.len() - MAX] {
-            let _ = std::fs::remove_file(p);
-        }
+/// Sampai versi 4.6.1 cover disimpan juga di laptop. Sekarang cukup di memori, jadi sisanya dibersihkan.
+pub fn buang_simpanan() {
+    let d = sistem().join("simpanan");
+    for f in std::fs::read_dir(&d).into_iter().flatten().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "jpg")) {
+        let _ = std::fs::remove_file(f);
     }
-    Ok(())
+    let _ = std::fs::remove_dir(d);
 }

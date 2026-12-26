@@ -243,28 +243,23 @@ pub fn cover_besar(d: &Data, kecil: &[u8]) -> Option<Mentah> {
             return Some(m);
         }
     }
-    if let Some(m) = cover::saved(kecil).and_then(|b| buka(&b, U).ok()) {
-        return Some(m);
-    }
     let acuan = mini(&buka(kecil, 300).ok()?);
-    let mut l: Vec<(f32, Arc<cover::Gambar>, Mentah)> = vec![];
+    let mut l: Vec<(f32, Mentah)> = vec![];
     for i in 0..8 {
         let Ok(Some((g, pas))) = cover::art(d, i) else { break };
         let Ok(m) = buka(&g.isi, U) else { continue };
         let n = beda(&mini(&m), &acuan);
         // Nama albumnya sama persis dan gambarnya cocok: langsung dipakai.
         if pas && n < 6.0 {
-            l = vec![(0.0, g, m)];
+            l = vec![(0.0, m)];
             break;
         }
         if n < 18.0 {
-            l.push((n + if pas { 0.0 } else { 3.0 }, g, m))
+            l.push((n + if pas { 0.0 } else { 3.0 }, m))
         }
     }
     l.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let (_, g, m) = l.into_iter().next()?;
-    let _ = cover::save(kecil, &g.isi);
-    Some(m)
+    l.into_iter().next().map(|x| x.1)
 }
 
 // ---------- latar ----------

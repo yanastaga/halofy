@@ -45,22 +45,41 @@ fn api() -> String {
     }
     "https://lrclib.net/api/".into()
 }
+/// Kalau tiga detik belum dijawab, permintaan yang sama dikirim sekali lagi lewat sambungan lain; yang dipakai yang lebih dulu berhasil.
+fn minta(u: String) -> Result<ureq::Response, Box<ureq::Error>> {
+    let (k, t) = mpsc::channel();
+    let kirim = |k: mpsc::Sender<_>, u: String| drop(std::thread::spawn(move || k.send(agen().get(&u).timeout(Duration::from_secs(12)).call().map_err(Box::new))));
+    kirim(k.clone(), u.clone());
+    match t.recv_timeout(Duration::from_secs(3)) {
+        Ok(Err(e)) if matches!(*e, ureq::Error::Transport(_)) => {}
+        Ok(r) => return r,
+        Err(_) => {}
+    }
+    kirim(k, u);
+    let mut r = t.recv();
+    if matches!(&r, Ok(Err(e)) if matches!(**e, ureq::Error::Transport(_))) {
+        r = t.recv().or(r)
+    }
+    r.expect("jawaban")
+}
 static TUNGGU: AtomicI64 = AtomicI64::new(0);
 fn ask(url: &str) -> Result<Value, String> {
     if kini() < TUNGGU.load(Ordering::Relaxed) {
         return Err("menunggu giliran LRCLIB".into());
     }
-    match agen().get(&(api() + url)).timeout(Duration::from_secs(12)).call() {
+    match minta(api() + url) {
         Ok(r) => serde_json::from_reader(r.into_reader()).map_err(|e| e.to_string()),
-        Err(ureq::Error::Status(404, _)) => Ok(Value::Null),
-        Err(ureq::Error::Status(c, r)) => {
+        Err(e) => match *e {
+        ureq::Error::Status(404, _) => Ok(Value::Null),
+        ureq::Error::Status(c, r) => {
             if c == 429 || c == 503 {
                 let s = r.header("retry-after").and_then(|x| x.trim().parse::<i64>().ok()).filter(|x| *x > 0).unwrap_or(5);
                 TUNGGU.store(kini() + s * 1300, Ordering::Relaxed);
             }
             Err(format!("LRCLIB {c}"))
         }
-        Err(e) => Err(e.to_string()),
+        e => Err(e.to_string()),
+        },
     }
 }
 
@@ -253,6 +272,33 @@ fn luruskan(l: &mut [Baris], u: &[Vec<Lrc>]) {
         o.t = o.w[0].0;
     }
 }
+/// Untuk lirik tanpa waktu per kata: baris yang menyimpang ditarik kalau minimal dua versi lain sepakat waktunya.
+fn luruskan_baris(t: &str, peers: &[Vec<Lrc>]) -> String {
+    let l = read_lrc(t);
+    let lain: Vec<Vec<Lrc>> = unik(peers).into_iter().filter(|p| !(p.len() == l.len() && p.iter().zip(&l).all(|(x, y)| x.t == y.t))).collect();
+    if lain.len() < 2 || t.lines().filter(|b| BARIS.is_match(b)).count() != l.len() {
+        return t.into();
+    }
+    let mut akhir = -1;
+    let mut i = 0;
+    let o: Vec<String> = t
+        .lines()
+        .map(|b| {
+            let Some(m) = BARIS.captures(b) else { return b.to_string() };
+            let (t0, s) = (l[i].t, &l[i].s);
+            let mut c: Vec<i64> = if s.is_empty() { vec![] } else { lain.iter().filter_map(|p| p.iter().filter(|x| x.s == *s).map(|x| x.t).min_by_key(|t| (t - t0).abs()).filter(|t| (t - t0).abs() < 4000)).collect() };
+            c.sort_unstable();
+            let sepakat = c.len() >= 2 && c.len() * 2 > lain.len() && c[c.len() - 1] - c[0] <= 400;
+            let baru = med(c).unwrap_or(t0);
+            let batas = l.get(i + 1).map_or(i64::MAX, |n| n.t - 200);
+            let t = if sepakat && (baru - t0).abs() > 600 && baru > akhir + 200 && baru < batas { baru } else { t0.max(akhir + 1) };
+            akhir = t;
+            i += 1;
+            format!("{} {}", stamp(t), &m[3])
+        })
+        .collect();
+    o.join("\n")
+}
 /// Kata yang waktunya nyaris berhimpit diberi jarak, selama masih muat sebelum kata berikutnya.
 fn renggangkan(w: &mut [Kata], end: Option<i64>) {
     let mut i = 0;
@@ -316,7 +362,7 @@ fn build(hit: &Value, peers: &[Vec<Lrc>]) -> Value {
             return json!({"status":"ok","lrc":out.join("\n"),"words":words});
         }
     }
-    json!({"status":"ok","lrc":renggang(teks(hit, "syncedLyrics")),"words":{}})
+    json!({"status":"ok","lrc":renggang(&luruskan_baris(teks(hit, "syncedLyrics"), peers)),"words":{}})
 }
 
 struct Pilihan {
@@ -388,12 +434,17 @@ fn online(s: &Data) -> Result<Value, String> {
     let exact = latar(o);
     let synced = |h: &Option<Pilihan>| h.as_ref().is_some_and(|h| !teks(&h.x, "syncedLyrics").is_empty());
     let instrumental = |h: &Pilihan| h.x["instrumental"].as_bool().unwrap_or(false);
-    let mut hit = pick(&ask(&cari(&title, first))?, s);
+    let ketemu = ask(&cari(&title, first));
+    let mut hit = ketemu.as_ref().ok().and_then(|l| pick(l, s));
     if !synced(&hit) {
         let g = exact.recv().map_err(|e| e.to_string())??;
         if g.is_object() && (!teks(&g, "syncedLyrics").is_empty() || hit.is_none()) {
             hit = Some(Pilihan { x: g, peers: vec![] })
         }
+    }
+    // Pencariannya gagal tapi catatan persisnya ada: cukup itu dulu.
+    if !synced(&hit) {
+        ketemu?;
     }
     if !synced(&hit) && !hit.as_ref().is_some_and(instrumental) {
         hit = pick(&ask(&format!("search?q={}", sandi(&format!("{title} {first}"))))?, s).or(hit)
@@ -429,4 +480,46 @@ pub fn find(s: &Data) -> Value {
     };
     o["key"] = key.into();
     o
+}
+
+#[cfg(test)]
+mod tes {
+    use super::*;
+    #[test]
+    fn baris_menyimpang_diluruskan() {
+        let v = |t: [i64; 4]| t.iter().zip(["satu dua", "tiga empat", "lima enam", "tujuh"]).map(|(t, s)| Lrc { t: *t, s: s.into() }).collect::<Vec<_>>();
+        let t = "[ar: x]\n[00:10.00] Satu dua\n[00:15.00] Tiga empat\n[00:20.00] Lima enam\n[00:25.00] Tujuh";
+        let l = |p: &[Vec<Lrc>]| read_lrc(&luruskan_baris(t, p)).iter().map(|b| b.t).collect::<Vec<_>>();
+        let sama = vec![10_000, 15_000, 20_000, 25_000];
+        // Dua versi lain sepakat: baris kedua ditarik, sisanya tetap.
+        assert_eq!(l(&[v([10_000, 15_000, 20_000, 25_000]), v([10_100, 13_900, 20_100, 25_050]), v([9_950, 14_000, 19_900, 25_100])]), [10_000, 14_000, 20_000, 25_000]);
+        // Cuma satu yang beda, atau dua yang saling bertentangan: tidak diubah.
+        assert_eq!(l(&[v([10_100, 13_900, 20_100, 25_050])]), sama);
+        assert_eq!(l(&[v([10_100, 13_900, 20_100, 25_050]), v([10_000, 16_200, 20_000, 25_100])]), sama)
+    }
+    /// Membandingkan lirik yang dipakai dengan semua versi lain di sumbernya. HALO_LIRIK=<berkas berisi artis|judul|album|milidetik per baris>.
+    /// Teks liriknya sengaja tidak dicetak.
+    #[test]
+    fn ketepatan() {
+        let Some(f) = std::env::var_os("HALO_LIRIK") else { return };
+        let daftar = std::fs::read_to_string(f).unwrap();
+        for b in daftar.lines().filter(|b| b.contains('|')) {
+            let k: Vec<&str> = b.split('|').collect();
+            let d = Data { artist: k[0].into(), title: k[1].into(), album: k[2].into(), end: k[3].trim().parse().unwrap(), ..Default::default() };
+            let v = find(&d);
+            let l = crate::lirikan::urai(teks(&v, "lrc"), &v["words"]);
+            let punya: Vec<Lrc> = l.iter().filter(|b| !b.s.is_empty()).map(|b| Lrc { t: b.t as i64, s: norm(&b.s) }).collect();
+            let semua = ask(&cari(&clean(&d.title), artis_utama(&d))).unwrap_or_default();
+            let lain: Vec<Vec<Lrc>> = semua.as_array().into_iter().flatten().filter(|x| (durasi(x) - d.end as f64 / 1000.0).abs() <= 3.0).map(|x| read_lrc(teks(x, "syncedLyrics"))).filter(|x| !x.is_empty()).collect();
+            let u = unik(&lain);
+            let geser: Vec<i64> = u.iter().filter_map(|x| shift(&punya, x)).collect();
+            let setuju = geser.iter().filter(|x| x.abs() <= 350).count();
+            // Tiap baris terhadap baris terdekat yang teksnya sama di versi lain.
+            let beda: Vec<i64> = punya.iter().filter_map(|a| med(u.iter().filter_map(|x| x.iter().filter(|b| b.s == a.s).map(|b| b.t - a.t).min_by_key(|d| d.abs()).filter(|d| d.abs() < 5000)).collect())).collect();
+            let jauh = beda.iter().filter(|x| x.abs() > 700).collect::<Vec<_>>();
+            println!("{:<34} {:<6} kata={:<5} baris={:<3} versi={:<2} setuju={:<2} geser={:<6} terbanding={:<3} meleset={jauh:?}", k[1].chars().take(34).collect::<String>(), teks(&v, "status"), v["words"].as_object().is_some_and(|w| !w.is_empty()), punya.len(), u.len(), setuju, med(geser).map_or("-".into(), |x| x.to_string()), beda.len());
+            // Sumbernya membatasi permintaan beruntun.
+            std::thread::sleep(Duration::from_secs(5))
+        }
+    }
 }

@@ -166,6 +166,7 @@ impl Pembaca {
             iklan: 0,
             acak: i.IsShuffleActive().and_then(|x| x.Value()).unwrap_or(false),
             ulang: i.AutoRepeatMode().and_then(|x| x.Value()).map_or(0, |x| if x == Ulang::Track { 2 } else { (x == Ulang::List) as u8 }),
+            muat: false,
             putus: false,
         })
     }

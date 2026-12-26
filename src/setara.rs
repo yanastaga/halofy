@@ -34,8 +34,6 @@ pub struct Setara {
     pub besar: Option<Besar>,
     /// Kotak cari di halaman Settings.
     pub cari: Isian,
-    /// Ukuran simpanan cover di laptop.
-    pub cover: Option<(usize, u64)>,
     /// Baris lagu yang sedang ditunjuk lewat keyboard (mulai dari 0), dan apakah garisnya ditampilkan.
     pub baris: Option<usize>,
     pub garis: bool,
@@ -155,18 +153,11 @@ impl App {
     }
     pub fn buka_setelan(&mut self) {
         self.st.otomatis = luar::otomatis();
-        self.ukur_cover();
         if self.h().k == K::Setelan {
             return self.rumah = true;
         }
         self.st.cari = Isian::default();
         self.pindah(Halaman { k: K::Setelan, judul: "Settings".into(), ..Default::default() });
-    }
-    fn ukur_cover(&mut self) {
-        self.kerja(|| {
-            let l = std::fs::read_dir(sistem().join("simpanan")).into_iter().flatten().flatten().filter_map(|f| f.metadata().ok()).filter(|m| m.is_file());
-            l.fold((0, 0), |a, m| (a.0 + 1, a.1 + m.len()))
-        }, |a, n| a.st.cover = Some(n))
     }
     /// Baris-baris beranda yang bisa disembunyikan.
     fn rak(&self) -> Vec<&'static str> {
@@ -227,21 +218,7 @@ impl App {
             }))),
         ];
         let n = |k: &str| self.setelan[k].as_array().map_or(0, |l| l.len());
-        let cover = match self.st.cover {
-            Some((n, b)) => format!("{}, {:.1} MB", banyak(n, "cover"), b as f64 / 1_048_576.0),
-            None => "Counting...".into(),
-        };
         let simpan = vec![
-            setel("Saved covers", cover, tombol("Clear", |a| {
-                a.kerja(|| {
-                    for f in std::fs::read_dir(sistem().join("simpanan")).into_iter().flatten().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "jpg")) {
-                        let _ = std::fs::remove_file(f);
-                    }
-                }, |a, _| {
-                    a.ukur_cover();
-                    a.kabari("Saved covers cleared")
-                })
-            })),
             setel("Listening history", format!("{} on this computer.", banyak(n("riwayat"), "item")), tombol("Clear", |a| {
                 a.buka_dialog("Clear listening history?", "", Bentuk::Tanya("Recently played starts over. This can't be undone.".into(), "Clear"), |a, _| {
                     a.setelan["riwayat"] = Value::Null;

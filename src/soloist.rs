@@ -41,6 +41,8 @@ pub struct Keadaan {
     lama: i64,
     pos: i64,
     at: i64,
+    /// Sedang dimuat: tetap dianggap jalan, tapi posisinya diam.
+    muat: bool,
     acak: bool,
     ulang: u8,
     volume: u8,
@@ -589,6 +591,9 @@ fn posisi(k: &mut Keadaan, p: &Value, baru: bool, selisih: &mut i64) {
         *selisih = beda.min(*selisih)
     }
     let geser = if *selisih == i64::MAX { 0 } else { *selisih };
+    if let Some(v) = p["speed"].as_f64() {
+        k.muat = k.main && v == 0.0
+    }
     k.pos = pos as i64;
     // Kecepatan 0 berarti posisinya tidak bergerak, jadi dihitung dari sekarang.
     k.at = if at == 0 || p["speed"].as_f64() == Some(0.0) { kini } else { (at + geser).min(kini) }
@@ -618,9 +623,20 @@ fn pilihan(k: &mut Keadaan, o: &Value) {
         }
     }
 }
+/// Jam lagunya berhenti selama dimuat dan lanjut dari tempat yang sama, supaya liriknya tidak lari mendahului suaranya.
+fn diam(k: &mut Keadaan, y: bool) {
+    let kini = jam_kini();
+    if std::mem::replace(&mut k.muat, y) != y {
+        if y && k.main && k.at > 0 {
+            k.pos += (kini - k.at).max(0)
+        }
+        k.at = kini
+    }
+}
 fn status(k: &mut Keadaan, s: &str) {
     // Lagu yang masih dimuat tetap dianggap jalan supaya tombolnya tidak berkedip.
-    k.main = s == "playing" || s == "buffering" && k.main
+    k.main = s == "playing" || s == "buffering" && k.main;
+    diam(k, s == "buffering")
 }
 fn simpan_volume(k: &mut Keadaan, v: &Value) {
     if let Some(v) = v.as_u64().map(|v| v.min(100) as u8) {
@@ -676,8 +692,13 @@ fn olah(v: &Value, selisih: &mut i64) {
             pilihan(k, &v["options"]);
             simpan_volume(k, &v["volume"]);
             k.aktif = v["is_active"] == true;
-            status(k, v["status"].as_str().unwrap_or(""));
-            posisi(k, &v["position"], false, selisih)
+            let s = v["status"].as_str().unwrap_or("");
+            status(k, s);
+            posisi(k, &v["position"], false, selisih);
+            // Kadang kecepatannya sudah 1 padahal lagunya masih dimuat.
+            if s == "buffering" && k.main && !k.muat {
+                (k.muat, k.at) = (true, jam_kini())
+            }
         }
         "position_sync" => posisi(k, &v["position"], true, selisih),
         "volume_changed" => simpan_volume(k, &v["volume"]),
@@ -713,6 +734,28 @@ pub fn cari_alat() -> Result<String, String> {
         }
     }
     Err("Spotify doesn't see Halofy on this account. Make sure you picked it while logged in to the same account.".into())
+}
+/// Lirik dan cover dua lagu berikutnya disiapkan di memori, jadi begitu diputar langsung tampil. Yang sudah siap tidak diunduh lagi.
+pub fn siapkan_lanjut() {
+    for (d, g) in sesudah() {
+        std::thread::spawn(move || (cover::spotify(&g, false), cover::spotify(&g, true)).0.is_some());
+        crate::lirik::find(&d);
+    }
+}
+fn sesudah() -> Vec<(Data, String)> {
+    let v = tanya(&json!({"command": "get_queue", "limit": 2}), "queue_changed").unwrap_or_default();
+    v["upcoming"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(2)
+        .map(|x| {
+            let mut k = Keadaan { masuk: true, ..Default::default() };
+            barang(&mut k, &x["item"]);
+            (k.data(0), k.gambar)
+        })
+        .filter(|(d, _)| !d.artist.is_empty() && d.end > 0)
+        .collect()
 }
 /// Antrean dalam bentuk `queue list`.
 pub fn antre() -> Result<Value, String> {
@@ -767,6 +810,7 @@ impl Keadaan {
             // Posisi 0 dari aplikasi Spotify berarti "belum bunyi"; kabar Soloist tidak begitu.
             pos: self.pos.max(1),
             at: self.at,
+            muat: self.muat && self.main,
             end: self.lama,
             cover,
             lewat: true,
@@ -905,6 +949,31 @@ mod tes {
         let mut s = i64::MAX;
         posisi(&mut k, &json!({"position_ms": 1000, "timestamp_ms": kini - 60_000, "speed": 1.0}), false, &mut s);
         assert!((k.at - (kini - 60_000)).abs() < 5);
+    }
+    #[test]
+    fn jam_berhenti_selama_dimuat() {
+        let (mut k, mut s) = (Keadaan { main: true, ..Default::default() }, i64::MAX);
+        let maju = |k: &Keadaan| if k.main && !k.muat { k.pos + jam_kini() - k.at } else { k.pos };
+        let kini = jam_kini();
+        posisi(&mut k, &json!({"position_ms": 20_000, "timestamp_ms": kini - 5000, "speed": 1.0}), true, &mut 0);
+        assert!((maju(&k) - 25_000).abs() < 60);
+        // Internet tersendat: posisinya diam di tempat, lalu lanjut dari situ.
+        status(&mut k, "buffering");
+        assert!(k.main && k.muat);
+        let p = maju(&k);
+        std::thread::sleep(Duration::from_millis(120));
+        assert_eq!(maju(&k), p);
+        status(&mut k, "playing");
+        assert!(!k.muat && (maju(&k) - p).abs() < 40);
+        // Kecepatan 0 di kabar posisi berarti sama.
+        posisi(&mut k, &json!({"position_ms": 0, "timestamp_ms": kini, "speed": 0.0}), false, &mut s);
+        assert!(k.muat && maju(&k) == 0);
+        posisi(&mut k, &json!({"position_ms": 0, "timestamp_ms": jam_kini(), "speed": 1.0}), true, &mut s);
+        assert!(!k.muat);
+        // Dijeda bukan dimuat.
+        status(&mut k, "paused");
+        posisi(&mut k, &json!({"position_ms": 900, "timestamp_ms": kini, "speed": 0.0}), false, &mut s);
+        assert!(!k.main && !k.muat)
     }
     /// Butuh berkas unduhan resminya: HALO_ZIP=<berkas zip>.
     #[test]

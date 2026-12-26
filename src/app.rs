@@ -432,6 +432,8 @@ pub struct App {
     pub geser: Option<f64>,
     lompat: i64,
     pub kunci_lagu: String,
+    /// Lagu yang penggantinya sudah disiapkan menjelang habis.
+    lanjut_siap: String,
     cover_id: i64,
     pub uri: String,
     pub dari: String,
@@ -645,6 +647,7 @@ impl App {
             geser: None,
             lompat: 0,
             kunci_lagu: String::new(),
+            lanjut_siap: String::new(),
             cover_id: 0,
             uri: String::new(),
             dari: String::new(),
@@ -793,6 +796,11 @@ impl App {
             f(self);
             ada = true
         }
+        // Antreannya bisa berubah di tengah lagu, jadi lagu berikutnya dipastikan siap sebelum yang ini habis.
+        if soloist::nyala() && self.main && self.len > 0.0 && self.len - self.mentah() < 25_000.0 && self.lanjut_siap != self.kunci_lagu {
+            self.lanjut_siap = self.kunci_lagu.clone();
+            std::thread::spawn(soloist::siapkan_lanjut);
+        }
         let n = Instant::now();
         while let Some(i) = self.nanti.iter().position(|x| x.0 <= n) {
             let f = self.nanti.swap_remove(i).1;
@@ -859,7 +867,7 @@ impl App {
 
     // ---------- lagu yang jalan ----------
     pub fn mentah(&self) -> f64 {
-        if self.main {
+        if self.main && !self.d.muat {
             self.dasar + self.t0.elapsed().as_secs_f64() * 1000.0 * self.laju
         } else {
             self.dasar
@@ -908,7 +916,7 @@ impl App {
             return;
         }
         // Saat lagu berganti Spotify mengabarkan posisi 0 lebih dulu, padahal suaranya baru jalan setengah detik kemudian.
-        let at = d.pos as f64 + if d.status == "PLAYING" { (kini() - d.at) as f64 * self.laju - if d.pos == 0 { 500.0 } else { 0.0 } } else { 0.0 };
+        let at = d.pos as f64 + if d.maju() { (kini() - d.at) as f64 * self.laju - if d.pos == 0 { 500.0 } else { 0.0 } } else { 0.0 };
         if (at - self.mentah()).abs() > 40.0 {
             (self.dasar, self.t0) = (at, Instant::now())
         }
@@ -922,10 +930,10 @@ impl App {
             }
         }
         let main = d.status == "PLAYING";
-        if main != self.main {
+        if main != self.main || d.muat != self.d.muat {
             self.dasar = self.mentah();
             self.t0 = Instant::now();
-            self.main = main
+            (self.main, self.d.muat) = (main, d.muat)
         }
         if d.putus || d.status == "NONE" || d.title.is_empty() {
             let balik = self.d.putus && !d.putus;
@@ -1011,6 +1019,8 @@ impl App {
                 if a.kunci_lagu != k {
                     return;
                 }
+                #[cfg(feature = "uji")]
+                println!("lirik {s} {} baris, lagu sudah jalan {:.1} detik, percobaan {}", l.len(), a.mentah() / 1000.0, n + 1);
                 if !l.is_empty() {
                     a.ket.clear();
                     return a.lirik.isi(l);
@@ -1026,7 +1036,8 @@ impl App {
                     a.lirik.isi(lirikan::urai(&format!("[00:00.00] {}", a.d.title), &Value::Null))
                 }
                 if s == "error" && n < 5 {
-                    a.tunda(8000, move |a| {
+                    // Sinyal yang tersendat biasanya pulih sebentar lagi.
+                    a.tunda([1500, 3000, 8000, 15_000, 30_000][n as usize], move |a| {
                         if a.kunci_lagu == k {
                             a.muat_lirik(n + 1)
                         }

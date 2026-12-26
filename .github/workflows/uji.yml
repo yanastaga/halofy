@@ -11,8 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-22.04, soloist: soloist_release_x86_64.tar.gz, hasil: Halofy-linux-x64.tar.gz }
-          - { os: ubuntu-22.04-arm, soloist: soloist_release_arm64.tar.gz, hasil: Halofy-linux-arm64.tar.gz }
+          - { os: ubuntu-24.04, soloist: soloist_release_x86_64.tar.gz, hasil: Halofy-linux-x64.tar.gz }
+          - { os: ubuntu-24.04-arm, soloist: soloist_release_arm64.tar.gz, hasil: Halofy-linux-arm64.tar.gz }
           - { os: macos-15, soloist: soloist_release_osx_arm64.tar.gz, hasil: Halofy-mac.zip }
     runs-on: ${{ matrix.os }}
     steps:
@@ -27,13 +27,14 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy xvfb openbox imagemagick dbus-x11 libegl1 libgl1 libgl1-mesa-dri libxkbcommon-x11-0 libasound2
+          sudo apt-get install -qy xvfb openbox imagemagick dbus-x11 libegl1 libgl1 libgl1-mesa-dri libxkbcommon-x11-0 libasound2t64 binutils
       # Soloist diunduh langsung dari Spotify, hanya untuk memeriksa tanda tangan dan umurnya.
       - name: Tests
         run: |
           curl -fsSL https://soloist-builds.spotifycdn.com/${{ matrix.soloist }} -o "$RUNNER_TEMP/s.tgz"
           mkdir -p "$RUNNER_TEMP/s" && tar -xzf "$RUNNER_TEMP/s.tgz" -C "$RUNNER_TEMP/s"
           f=$(find "$RUNNER_TEMP/s" -type f -name soloist | head -1); file "$f"; ldd "$f" || otool -L "$f" || true; "$f" --version || true
+          objdump -T "$f" | grep -o "GLIBC_[0-9.]*" | sort -uV | tail -1 || true
           HALO_ZIP="$RUNNER_TEMP/s.tgz" cargo test --locked
       - name: Build
         run: cargo run --locked --example rakit -- "$PWD/${{ matrix.hasil }}"

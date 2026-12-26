@@ -15,6 +15,8 @@ pub struct Data {
     pub album: String,
     pub pos: i64,
     pub at: i64,
+    /// Lagunya masih dimuat, jadi posisinya belum bergerak walau tidak dijeda.
+    pub muat: bool,
     pub end: i64,
     pub cover: i64,
     pub lewat: bool,
@@ -28,10 +30,14 @@ pub struct Data {
 }
 impl Default for Data {
     fn default() -> Self {
-        Data { status: "NONE".into(), artist: String::new(), title: String::new(), album: String::new(), pos: 0, at: 0, end: 0, cover: 0, lewat: false, geser: false, iklan: 0, acak: false, ulang: 0, putus: false }
+        Data { status: "NONE".into(), artist: String::new(), title: String::new(), album: String::new(), pos: 0, at: 0, muat: false, end: 0, cover: 0, lewat: false, geser: false, iklan: 0, acak: false, ulang: 0, putus: false }
     }
 }
 impl Data {
+    /// Benar kalau posisinya sedang berjalan.
+    pub fn maju(&self) -> bool {
+        self.status == "PLAYING" && !self.muat
+    }
     pub fn sidik(&self) -> String {
         format!("{}|{}|{}", self.artist, self.title, self.end)
     }

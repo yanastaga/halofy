@@ -454,7 +454,7 @@ impl Pulau {
             k.tulis(&self.d.artist, gaya(13.5, 500).baris(1), x, t + 51.0, lebar, asli(a * 0.68));
             if self.d.end > 0 {
                 let laju = f32::from_bits(self.p.laju.load(Relaxed)) as f64;
-                let pos = self.d.pos + if main { ((kini() - self.d.at) as f64 * laju) as i64 } else { 0 };
+                let pos = self.d.pos + if self.d.maju() { ((kini() - self.d.at) as f64 * laju) as i64 } else { 0 };
                 let z = (pos as f32 / self.d.end as f32).clamp(0.0, 1.0);
                 let (g, y) = (w - 40.0, t + 95.0);
                 k.bulat(kotak(l + 20.0, y, g, 4.0), 2.0, asli(0.2 * a));

@@ -1024,7 +1024,7 @@ dependencies = [
 
 [[package]]
 name = "halofy"
-version = "4.6.1"
+version = "5.0.0"
 dependencies = [
  "arboard",
  "block2 0.6.2",

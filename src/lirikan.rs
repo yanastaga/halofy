@@ -1,5 +1,5 @@
 // Lirik di layar: waktu tiap kata, susunan baris, dan geraknya.
-use crate::kanvas::{campur, gaya, kotak, matriks, putih, Gaya, Kanvas, Kotak, Rata, Teks};
+use crate::kanvas::{campur, gaya, kotak, matriks, putih, Gaya, Kanvas, Kotak, Teks};
 use regex::Regex;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -41,13 +41,14 @@ pub fn urai(txt: &str, kata: &Value) -> Vec<Baris> {
         }
     }
     l.sort_by(|a, b| a.t.total_cmp(&b.t));
+    let mut asli: Vec<(f64, Vec<Value>)> = kata.as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.parse().ok()?, v.as_array()?.clone()))).collect();
+    gabung_latar(&mut l, &mut asli);
     let kunci = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric() || *c == ' ').collect::<String>();
     let mut n: HashMap<String, usize> = HashMap::new();
     for b in l.iter().filter(|b| !b.s.is_empty()) {
         *n.entry(kunci(&b.s)).or_default() += 1
     }
     let puncak = l.iter().filter(|b| b.s.split_whitespace().count() > 2).map(|b| n[&kunci(&b.s)]).max().unwrap_or(1);
-    let asli: Vec<(f64, &Vec<Value>)> = kata.as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.parse().ok()?, v.as_array()?))).collect();
     for i in 0..l.len() {
         let c = if l[i].s.is_empty() { 0 } else { n[&kunci(&l[i].s)] };
         let akhir = l.get(i + 1).map_or(l[i].t + 6000.0, |b| b.t);
@@ -80,6 +81,29 @@ pub fn urai(txt: &str, kata: &Value) -> Vec<Baris> {
     }
     tuntas(&mut l);
     l
+}
+/// Sahutan pendek vokal latar kadang ditulis di barisnya sendiri, padahal nyaris tidak terdengar. Baris seperti itu
+/// disatukan ke baris sebelumnya, jadi tampil kecil di bawahnya dan tidak menggantikan vokal utamanya.
+fn gabung_latar(l: &mut Vec<Baris>, asli: &mut Vec<(f64, Vec<Value>)>) {
+    let penuh = |s: &str| s.starts_with('(') && s.ends_with(')') && s.matches('(').count() == s.matches(')').count();
+    let mut i = 1;
+    while i < l.len() {
+        let (a, b) = (&l[i - 1], &l[i]);
+        let ada = |t: f64| asli.iter().position(|x| (x.0 - t.round()).abs() < 0.5);
+        let (ia, ib) = (ada(a.t), ada(b.t));
+        // Waktu per katanya harus lengkap di keduanya, atau tidak ada sama sekali.
+        if penuh(&b.s) && b.s.split_whitespace().count() <= 5 && !a.s.is_empty() && !penuh(&a.s) && b.t - a.t < 6000.0 && ia.is_some() == ib.is_some() {
+            if let (Some(ia), Some(ib)) = (ia, ib) {
+                let t = std::mem::take(&mut asli[ib].1);
+                asli[ia].1.extend(t);
+                asli.remove(ib);
+            }
+            let b = l.remove(i);
+            l[i - 1].s += &format!(" {}", b.s)
+        } else {
+            i += 1
+        }
+    }
 }
 /// Kata terakhir sering baru mulai sesaat sebelum baris berikutnya: baris berikutnya menunggu sebentar sampai kata itu terisi.
 fn tuntas(l: &mut [Baris]) {
@@ -402,7 +426,7 @@ impl Lirikan {
 
     /// Gambar lirik di kotak q. Mengembalikan benar kalau masih ada yang bergerak.
     #[allow(clippy::too_many_arguments)]
-    pub fn gambar(&mut self, k: &Kanvas, q: Kotak, layar: (f32, f32), letak: Letak, p: f64, n: f64, akhir: &str, geser: bool) -> bool {
+    pub fn gambar(&mut self, k: &Kanvas, q: Kotak, layar: (f32, f32), letak: Letak, p: f64, n: f64, geser: bool) -> bool {
         if self.l.is_empty() || letak == Letak::Cover {
             return false;
         }
@@ -430,7 +454,7 @@ impl Lirikan {
             } else {
                 (None, 620.0)
             };
-            self.atur(k, q, layar, letak, kecil, utama, nx, !on, akhir, lama, n);
+            self.atur(k, q, layar, letak, kecil, utama, nx, lama, n);
         }
         let mut gerak = false;
         self.pergi.retain(|x| n - x.1 < 90.0);
@@ -447,36 +471,24 @@ impl Lirikan {
         gerak
     }
     #[allow(clippy::too_many_arguments)]
-    fn atur(&mut self, k: &Kanvas, q: Kotak, layar: (f32, f32), letak: Letak, kecil: f32, a: Option<usize>, b: Option<usize>, tutup: bool, akhir: &str, lama: f64, n: f64) {
-        // a = baris utama, b = baris berikutnya. Di ujung lagu yang tampil judulnya.
-        let mut mau: Vec<Option<usize>> = a.into_iter().chain(b).map(Some).collect();
-        if mau.is_empty() && tutup {
-            mau.push(None)
-        }
+    fn atur(&mut self, k: &Kanvas, q: Kotak, layar: (f32, f32), letak: Letak, kecil: f32, a: Option<usize>, b: Option<usize>, lama: f64, n: f64) {
+        // a = baris utama, b = baris berikutnya. Sesudah baris terakhir layarnya dibiarkan kosong.
+        let mau: Vec<usize> = a.into_iter().chain(b).collect();
         let mut sisa = std::mem::take(&mut self.tampil);
         let tinggi = (q.h - kecil * 2.2).min(q.h * 0.7);
         for m in &mau {
-            let t = sisa.iter().position(|x| x.i == *m).map(|j| sisa.remove(j)).unwrap_or_else(|| {
-                let s = match m {
-                    Some(i) => {
-                        let b = &self.l[*i];
-                        let atas = (if letak == Letak::Lirik { (layar.1 * 0.125).min(layar.0 * 0.085) } else { (layar.1 * 0.082).min(layar.0 * 0.075) }) * if b.reff { 1.16 } else { 1.0 };
-                        susun(k, b, q.w, tinggi, atas, true)
-                    }
-                    None => {
-                        let t = k.susun(akhir, Gaya { t: 700, rata: Rata::Tengah, baris: 2, ..besar(kecil) }, q.w);
-                        let h = t.h;
-                        Susunan { l: vec![Huruf { x: 0.0, y: 0.0, t, j: None, latar: false }], h, hm: h, u: kecil }
-                    }
-                };
-                Baring { i: *m, s, dari: (0.0, 1.0, 0.0), ke: (0.0, 1.0, 0.0), mulai: n, lama, tunda: 0.0, utama: false, baru: true }
+            let t = sisa.iter().position(|x| x.i == Some(*m)).map(|j| sisa.remove(j)).unwrap_or_else(|| {
+                let b = &self.l[*m];
+                let atas = (if letak == Letak::Lirik { (layar.1 * 0.125).min(layar.0 * 0.085) } else { (layar.1 * 0.082).min(layar.0 * 0.075) }) * if b.reff { 1.16 } else { 1.0 };
+                let s = susun(k, b, q.w, tinggi, atas, true);
+                Baring { i: Some(*m), s, dari: (0.0, 1.0, 0.0), ke: (0.0, 1.0, 0.0), mulai: n, lama, tunda: 0.0, utama: false, baru: true }
             });
             self.tampil.push(t)
         }
         for x in sisa {
             self.pergi.push((Baring { ke: x.kini(n), ..x }, n))
         }
-        let skala = |b: &Baring| if b.i.is_some() { (kecil / b.s.u).clamp(0.35, 0.62) } else { 1.0 };
+        let skala = |b: &Baring| (kecil / b.s.u).clamp(0.35, 0.62);
         let ha = a.map_or(0.0, |_| self.tampil[0].s.h);
         let ib = if a.is_some() { 1 } else { 0 };
         let sela = if a.is_some() && self.tampil.len() > ib { kecil * 0.8 } else { 0.0 };
@@ -564,5 +576,25 @@ fn lukis(k: &Kanvas, q: Kotak, b: &Baring, l: Option<&Baris>, p: f64, (y, s, o):
             (Some(l), Some(j)) => kata(k, h, l.w.get(j), p, a, true),
             _ => k.tulis_teks(&h.t, h.x, h.y, putih(a * if b.i.is_none() { 0.45 } else { 1.0 })),
         }
+    }
+}
+
+#[cfg(test)]
+mod tes {
+    use super::*;
+    #[test]
+    fn sahutan_tidak_jadi_baris_utama() {
+        let t = "[00:10.00] satu dua tiga\n[00:12.00] (empat lima)\n[00:15.00] enam tujuh\n[00:18.00] (delapan)\n[00:18.50]\n[00:20.00] (sembilan sepuluh)";
+        let k = serde_json::json!({"10000": [[10000, "satu"], [10400, "dua"], [10900, "tiga"]], "12000": [[12000, "(empat"], [12500, "lima)"]], "15000": [[15000, "enam"], [15500, "tujuh"]], "18000": [[18000, "(delapan)"]], "20000": [[20000, "(sembilan"], [20500, "sepuluh)"]]});
+        for k in [k, Value::Null] {
+            let l = urai(t, &k);
+            assert_eq!(l.iter().map(|b| b.t).collect::<Vec<_>>(), [10_000.0, 15_000.0, 18_500.0, 20_000.0]);
+            assert_eq!(l[0].w.len(), 5);
+            assert_eq!(latar(&l[0].w), [false, false, false, true, true]);
+            // Sesudah jeda, sahutan yang berdiri sendiri tetap barisnya sendiri.
+            assert_eq!(latar(&l[3].w), [false, false]);
+        }
+        let l = urai(t, &serde_json::json!({"10000": [[10000, "satu"]], "12000": [[12000, "(empat"], [12500, "lima)"]]}));
+        assert_eq!(l[0].w[1].t, 12_000.0)
     }
 }
