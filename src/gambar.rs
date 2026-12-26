@@ -482,22 +482,25 @@ fn awan(k: &[f32; 3]) -> Mentah {
     Mentah { w: N as u32, h: N as u32, b }
 }
 pub fn latar(m: &Mentah) -> Latar {
+    let w = palet(m);
+    Latar { buram: buram(m, 0.045), awan: w.iter().map(awan).collect(), utama: w[0], warna: w }
+}
+/// Cover yang diburamkan dan digelapkan sampai teks putih pasti terbaca. `batas` = terang paling tinggi yang boleh.
+pub fn buram(m: &Mentah, batas: f32) -> Mentah {
     const N: usize = 128;
     let mut p = petak(m, N);
     buramkan(&mut p, N, 7);
     jenuhkan(&mut p, 1.25);
     ragam(&mut p, N);
-    // Gelapkan secukupnya sampai teks putih pasti terbaca, seterang apa pun cover-nya.
     let mut l: Vec<f32> = p.iter().step_by(5).map(terang).collect();
     l.sort_by(f32::total_cmp);
-    let f = (0.045 / l[(l.len() as f32 * 0.96) as usize].max(0.001)).powf(1.0 / 2.3).min(1.25);
+    let f = (batas / l[(l.len() as f32 * 0.96) as usize].max(0.001)).powf(1.0 / 2.3).min(1.25);
     let mut b = Vec::with_capacity(N * N * 4);
     for k in &p {
         let q = |v: f32, t: f32| (v * f * 255.0 + t).clamp(0.0, 255.0) as u8;
         b.extend([q(k[2], 12.0), q(k[1], 8.0), q(k[0], 9.0), 255])
     }
-    let w = palet(m);
-    Latar { buram: Mentah { w: N as u32, h: N as u32, b }, awan: w.iter().map(awan).collect(), utama: w[0], warna: w }
+    Mentah { w: N as u32, h: N as u32, b }
 }
 /// Gambar bawaan saat belum ada lagu.
 pub fn polos() -> Mentah {

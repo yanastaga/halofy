@@ -75,6 +75,16 @@ impl Item {
 pub fn butir(v: &Value) -> Vec<Isi> {
     v.as_array().into_iter().flatten().map(Item::dari).collect()
 }
+/// Playlist buatan Spotify (Daily Mix, Discover Weekly, dan sejenisnya). Covernya berlogo Spotify dan tidak boleh diubah, jadi tidak ikut direkomendasikan.
+pub fn buatan_spotify(x: &Item) -> bool {
+    x.u.starts_with("spotify:playlist:37i9dQZ")
+}
+/// Isi rekomendasi: tanpa playlist buatan Spotify.
+fn saran(v: &Value) -> Vec<Isi> {
+    let mut l = butir(v);
+    l.retain(|x| !buatan_spotify(x));
+    l
+}
 /// Angka dengan koma per ribuan.
 pub fn ringkas(n: u64) -> String {
     let s = n.to_string();
@@ -434,6 +444,8 @@ pub struct App {
     pub kunci_lagu: String,
     /// Lagu yang penggantinya sudah disiapkan menjelang habis.
     lanjut_siap: String,
+    /// Untuk memeriksa kecepatan: lagunya, lalu di milidetik ke berapa lirik dan cover tajamnya siap.
+    pub siap: (String, Option<i64>, Option<i64>),
     cover_id: i64,
     pub uri: String,
     pub dari: String,
@@ -648,6 +660,7 @@ impl App {
             lompat: 0,
             kunci_lagu: String::new(),
             lanjut_siap: String::new(),
+            siap: Default::default(),
             cover_id: 0,
             uri: String::new(),
             dari: String::new(),
@@ -1007,6 +1020,13 @@ impl App {
         self.lirik.isi(vec![]);
         self.muat_lirik(0)
     }
+    fn tandai(&mut self, lirik: bool) {
+        if self.siap.0 != self.kunci_lagu {
+            self.siap = (self.kunci_lagu.clone(), None, None)
+        }
+        let p = self.mentah() as i64;
+        (if lirik { &mut self.siap.1 } else { &mut self.siap.2 }).get_or_insert(p);
+    }
     fn muat_lirik(&mut self, n: u32) {
         let (d, k) = (self.d.clone(), self.kunci_lagu.clone());
         self.kerja(
@@ -1023,6 +1043,7 @@ impl App {
                 println!("lirik {s} {} baris, lagu sudah jalan {:.1} detik, percobaan {}", l.len(), a.mentah() / 1000.0, n + 1);
                 if !l.is_empty() {
                     a.ket.clear();
+                    a.tandai(true);
                     return a.lirik.isi(l);
                 }
                 a.ket = match s.as_str() {
@@ -1056,6 +1077,9 @@ impl App {
         self.latar_sejak = Instant::now()
     }
     fn pasang_cover(&mut self, m: &Mentah) {
+        if m.w >= 500 {
+            self.tandai(false)
+        }
         self.cover_lama = self.cover.take();
         self.cover = self.k.jadikan(m);
         self.cover_mini = self.k.jadikan(&gambar::kecilkan(m, 120));
@@ -1273,7 +1297,7 @@ impl App {
             .chain(l.iter().filter(|x| !x.putaran()))
             .chain(&self.pustaka)
             .chain(b.into_iter().flat_map(|b| b.untuk.iter().chain(&b.artis)))
-            .filter(|x| !x.folder() && ada.insert(x.u.clone()))
+            .filter(|x| !x.folder() && !buatan_spotify(x) && ada.insert(x.u.clone()))
             .take(8)
             .map(|x| self.pustaka.iter().find(|p| p.u == x.u).unwrap_or(x).clone())
             .collect()
@@ -1485,7 +1509,7 @@ impl App {
                     return lapor(Box::new(move |a| {
                         a.muat = false;
                         a.kapan = Instant::now();
-                        a.data = Some(Beranda { untuk: butir(&v["untuk"]), mix: butir(&v["mix"]), artis: butir(&v["artis"]), radio: butir(&v["radio"]), podcast: butir(&v["podcast"]) });
+                        a.data = Some(Beranda { untuk: saran(&v["untuk"]), mix: saran(&v["mix"]), artis: butir(&v["artis"]), radio: saran(&v["radio"]), podcast: butir(&v["podcast"]) });
                         a.muat_rak();
                         if v["kurang"] == true {
                             a.tunda(300_000, |a| a.muat_beranda())
@@ -1659,9 +1683,9 @@ impl App {
             });
             return self.kerja(
                 move || {
-                    std::thread::scope(|s| ["track", "album", "playlist", "artist"].map(|t| s.spawn(|| nilai(cari::cari(&n, t)))).map(|j| j.join().unwrap_or(Value::Null)))
+                    std::thread::scope(|s| ["track", "album", "artist"].map(|t| s.spawn(|| nilai(cari::cari(&n, t)))).map(|j| j.join().unwrap_or(Value::Null)))
                 },
-                move |a, [l, b, c, d]| {
+                move |a, [l, b, d]| {
                     let Some(h) = a.cari_hal(id) else { return };
                     if let Some(e) = salah(&l) {
                         return h.pesan = e;
@@ -1671,7 +1695,6 @@ impl App {
                     h.bagian = [
                         bagian("Popular", punya(&l["lagu"]).into_iter().take(10).collect(), Rupa::Daftar),
                         bagian("Discography", punya(&b["album"]), Rupa::Jajar),
-                        bagian(&format!("Featuring {n}"), butir(&c["playlist"]).into_iter().filter(|y| y.a == "Spotify").collect(), Rupa::Jajar),
                         bagian("Fans also like", serupa(&n, butir(&d["artis"])), Rupa::Jajar),
                     ]
                     .into_iter()
@@ -1820,8 +1843,7 @@ impl App {
         let id = self.pindah(Halaman { k: K::Genre, judul: g.into(), pesan: "Loading...".into(), ..Default::default() });
         self.tanya(move || cari::cari(g, "playlist"), move |a, v| {
             let Some(h) = a.cari_hal(id) else { return };
-            let mut l = butir(&v["playlist"]);
-            l.sort_by_key(|x| x.a != "Spotify");
+            let l = saran(&v["playlist"]);
             h.pesan = salah(&v).unwrap_or(if l.is_empty() { "No results found.".into() } else { String::new() });
             h.bagian = bagian(g, l, Rupa::Kotak).into_iter().collect()
         })

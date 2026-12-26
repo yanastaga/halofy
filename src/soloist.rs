@@ -739,7 +739,7 @@ pub fn cari_alat() -> Result<String, String> {
 pub fn siapkan_lanjut() {
     for (d, g) in sesudah() {
         std::thread::spawn(move || (cover::spotify(&g, false), cover::spotify(&g, true)).0.is_some());
-        crate::lirik::find(&d);
+        std::thread::spawn(move || drop(crate::lirik::find(&d)));
     }
 }
 fn sesudah() -> Vec<(Data, String)> {

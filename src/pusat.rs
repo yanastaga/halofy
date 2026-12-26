@@ -63,7 +63,7 @@ impl Pusat {
                 lirik::find(&e);
                 // Lirik dua lagu berikutnya disiapkan juga, jadi waktu di-skip langsung ada.
                 if crate::soloist::nyala() {
-                    std::thread::sleep(std::time::Duration::from_millis(1200));
+                    std::thread::sleep(std::time::Duration::from_millis(400));
                     crate::soloist::siapkan_lanjut()
                 }
             });

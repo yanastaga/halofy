@@ -1,6 +1,6 @@
-// Dynamic Island untuk Mac dan Linux: ukuran, pegas, dan isinya sama dengan versi Windows, digambar dengan OpenGL di utas jendela utama.
+// Dynamic Island: pil kaca yang warnanya dari cover, digambar dengan OpenGL di utas jendela utama.
 use crate::data::{catat, kini, kunci, Data};
-use crate::kanvas::{asli, campur, gaya, kotak, warna, Bitmap, Kanvas, Mentah, Rak, Warna};
+use crate::kanvas::{asli, atur_terang, campur, gaya, kotak, warna, Bitmap, Kanvas, Mentah, Rak, Warna};
 use crate::pusat::Pusat;
 use crate::{gambar, gl, ikon, jendela, suara};
 use std::rc::Rc;
@@ -17,6 +17,8 @@ const CH: f32 = 190.0;
 const KECIL: (f32, f32) = (152.0, 36.0);
 const BESAR: (f32, f32) = (372.0, 156.0);
 const ATAS: f32 = 10.0;
+/// Kepekatan kacanya: tembus sedikit, tapi tulisannya tetap terbaca di atas jendela putih.
+const KACA: f32 = 0.88;
 static NYALA: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, Copy, Default)]
@@ -53,6 +55,10 @@ pub struct Pulau {
     gagal: bool,
     letak: (i32, i32),
     cover: Option<(Arc<Vec<u8>>, Option<Bitmap>)>,
+    /// Isi kacanya: cover yang diburamkan. Yang lama ikut disimpan sebentar supaya pergantiannya memudar.
+    kaca: Option<Bitmap>,
+    kaca_lama: Option<Bitmap>,
+    ganti: Instant,
     aksen: Warna,
     d: Data,
     muncul: Pegas,
@@ -69,7 +75,7 @@ pub struct Pulau {
     cek_akhir: Instant,
     alam: alam::Alam,
 }
-/// Warna batang nada: warna paling kuat di cover, dicerahkan supaya terlihat di atas hitam.
+/// Warna batang nada: warna paling kuat di cover, dicerahkan supaya terlihat di atas kacanya.
 fn aksen(m: &Mentah) -> Warna {
     let (mut s, mut n) = ([0f32; 3], 0f32);
     for p in m.b.chunks_exact(4).step_by(7) {
@@ -83,7 +89,7 @@ fn aksen(m: &Mentah) -> Warna {
         return Warna { r: 0.94, g: 0.93, b: 0.96, a: 1.0 };
     }
     let m = s.iter().fold(0f32, |a, b| a.max(*b));
-    let f = |v: f32| campur(v / m, 1.0, 0.22);
+    let f = |v: f32| campur(v / m, 1.0, 0.45);
     Warna { r: f(s[0]), g: f(s[1]), b: f(s[2]), a: 1.0 }
 }
 
@@ -183,6 +189,9 @@ impl Pulau {
             gagal: false,
             letak: (0, 0),
             cover: None,
+            kaca: None,
+            kaca_lama: None,
+            ganti: n,
             aksen: asli(1.0),
             d: Data::default(),
             muncul: Pegas::default(),
@@ -201,7 +210,8 @@ impl Pulau {
         }
     }
     pub fn tutup(&mut self) {
-        (self.cover, self.layar) = (None, None)
+        (self.cover, self.kaca, self.kaca_lama) = (None, None, None);
+        self.layar = None
     }
     /// Jendelanya baru dibuat waktu island pertama kali dibutuhkan.
     fn siapkan(&mut self, el: &ActiveEventLoop, rak: &Rak) -> Result<(), String> {
@@ -411,11 +421,15 @@ impl Pulau {
         if let Some(b) = c.filter(|b| !self.cover.as_ref().is_some_and(|(l, _)| Arc::ptr_eq(l, b))) {
             if let Ok(m) = gambar::buka(&b, 160) {
                 self.aksen = aksen(&m);
-                self.cover = Some((b, k.jadikan(&m)))
+                self.cover = Some((b, k.jadikan(&m)));
+                self.kaca_lama = std::mem::replace(&mut self.kaca, k.jadikan(&gambar::buram(&m, 0.085)));
+                self.ganti = Instant::now()
             }
         }
         let e = self.mekar.x;
         let main = self.d.status == "PLAYING";
+        // Tampilannya sama di tema gelap maupun terang.
+        let tema = atur_terang(false);
         k.mulai();
         k.kosongkan();
         k.pudar.set(self.muncul.x.clamp(0.0, 1.0));
@@ -424,8 +438,23 @@ impl Pulau {
             let j = i as f32 * 1.6;
             k.bulat(kotak(l - j, t - j + 2.0, w + j * 2.0, h + j * 2.0), r + j, warna(0, 0, 0, 0.07))
         }
-        k.bulat(kotak(l, t, w, h), r, Warna { r: 0.02, g: 0.018, b: 0.027, a: 1.0 });
-        k.bingkai(kotak(l, t, w, h), r, asli(0.09), 1.0);
+        let q = kotak(l, t, w, h);
+        let z = (self.ganti.elapsed().as_secs_f32() / 0.6).min(1.0);
+        if z >= 1.0 {
+            self.kaca_lama = None
+        }
+        match (&self.kaca_lama, &self.kaca) {
+            (a, Some(b)) => {
+                if let Some(a) = a {
+                    k.gambar(a, q, r, KACA)
+                }
+                k.gambar(b, q, r, if a.is_some() { z * z * (3.0 - 2.0 * z) } else { KACA })
+            }
+            _ => k.bulat(q, r, Warna { r: 0.1, g: 0.09, b: 0.13, a: KACA }),
+        }
+        // Pantulan: terang di atas, bening di tengah, sedikit terang lagi di bawah.
+        k.bulat_gradasi(q, r, (l, t), (l + w * 0.16, t + h), &[(0.0, asli(0.22)), (0.3, asli(0.05)), (0.6, asli(0.0)), (1.0, asli(0.06))]);
+        k.tepi(q, r, 1.15);
 
         // Cover: kecil di kiri, membesar saat mekar.
         let s = campur(24.0, 62.0, e);
@@ -470,5 +499,6 @@ impl Pulau {
             }
         }
         let _ = k.selesai();
+        atur_terang(tema);
     }
 }

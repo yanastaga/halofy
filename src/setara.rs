@@ -162,7 +162,9 @@ impl App {
     /// Baris-baris beranda yang bisa disembunyikan.
     fn rak(&self) -> Vec<&'static str> {
         let mut l = vec!["Jump back in", "New releases from your artists", "New podcast episodes"];
-        l.extend(if soloist::nyala() { ["Albums you keep coming back to", "Your top songs this month", "Albums you played recently"] } else { ["Your top mixes", "Made for you", "Radio from your artists"] });
+        if soloist::nyala() {
+            l.extend(["Albums you keep coming back to", "Your top songs this month", "Albums you played recently"])
+        }
         l.extend(["Recently played", "Your favorite artists", "Podcasts"]);
         l
     }
@@ -613,7 +615,7 @@ impl App {
         }
     }
     pub fn lanjutkan(&self) -> Vec<Isi> {
-        self.riwayat().into_iter().filter(|x| !x.putaran()).take(14).map(|x| self.pustaka.iter().find(|p| p.u == x.u).cloned().unwrap_or(x)).collect()
+        self.riwayat().into_iter().filter(|x| !x.putaran() && !crate::app::buatan_spotify(x)).take(14).map(|x| self.pustaka.iter().find(|p| p.u == x.u).cloned().unwrap_or(x)).collect()
     }
     pub fn ke_suka(&mut self) {
         match self.pustaka.iter().find(|x| x.suka).cloned() {
@@ -841,7 +843,7 @@ impl App {
             "now-playing" => {
                 if a.get(1) == Some(&"--raw") {
                     let ulang = ["off", "context", "track"][self.d.ulang.min(2) as usize];
-                    let v = json!({"title": self.d.title, "artist": self.d.artist, "uri": self.uri, "from": self.dari, "playing": self.main, "position_ms": self.posisi() as i64, "duration_ms": self.len as i64, "volume": (self.volume * 100.0).round() as i64, "shuffle": self.d.acak, "repeat": ulang, "liked": self.hati});
+                    let v = json!({"title": self.d.title, "artist": self.d.artist, "uri": self.uri, "from": self.dari, "playing": self.main, "position_ms": self.posisi() as i64, "duration_ms": self.len as i64, "volume": (self.volume * 100.0).round() as i64, "shuffle": self.d.acak, "repeat": ulang, "liked": self.hati, "lyrics_ready_ms": self.siap.1.filter(|_| self.siap.0 == self.kunci_lagu), "cover_ready_ms": self.siap.2.filter(|_| self.siap.0 == self.kunci_lagu)});
                     return Ok((v.to_string(), false));
                 }
                 ada?;

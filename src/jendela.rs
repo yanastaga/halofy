@@ -580,6 +580,8 @@ impl Jendela {
                 self.segera()
             }
             "penuh" => minta_penuh(n(1) > 0.0),
+            // Tampilan layar penuh tanpa benar-benar memenuhi layar.
+            "anggap-penuh" => drop(self.dengan(|a| a.penuh = n(1) > 0.0)),
             "belakang" => DEPAN.store(false, Ordering::Relaxed),
             "mekar" => self.pulau.mekarkan(),
             "tutup" => el.exit(),

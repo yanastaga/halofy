@@ -506,7 +506,9 @@ mod tes {
         for b in daftar.lines().filter(|b| b.contains('|')) {
             let k: Vec<&str> = b.split('|').collect();
             let d = Data { artist: k[0].into(), title: k[1].into(), album: k[2].into(), end: k[3].trim().parse().unwrap(), ..Default::default() };
+            let mulai = std::time::Instant::now();
             let v = find(&d);
+            let lama = mulai.elapsed().as_millis();
             let l = crate::lirikan::urai(teks(&v, "lrc"), &v["words"]);
             let punya: Vec<Lrc> = l.iter().filter(|b| !b.s.is_empty()).map(|b| Lrc { t: b.t as i64, s: norm(&b.s) }).collect();
             let semua = ask(&cari(&clean(&d.title), artis_utama(&d))).unwrap_or_default();
@@ -517,7 +519,7 @@ mod tes {
             // Tiap baris terhadap baris terdekat yang teksnya sama di versi lain.
             let beda: Vec<i64> = punya.iter().filter_map(|a| med(u.iter().filter_map(|x| x.iter().filter(|b| b.s == a.s).map(|b| b.t - a.t).min_by_key(|d| d.abs()).filter(|d| d.abs() < 5000)).collect())).collect();
             let jauh = beda.iter().filter(|x| x.abs() > 700).collect::<Vec<_>>();
-            println!("{:<34} {:<6} kata={:<5} baris={:<3} versi={:<2} setuju={:<2} geser={:<6} terbanding={:<3} meleset={jauh:?}", k[1].chars().take(34).collect::<String>(), teks(&v, "status"), v["words"].as_object().is_some_and(|w| !w.is_empty()), punya.len(), u.len(), setuju, med(geser).map_or("-".into(), |x| x.to_string()), beda.len());
+            println!("{:<34} {:<6} kata={:<5} baris={:<3} versi={:<2} setuju={:<2} geser={:<6} terbanding={:<3} meleset={jauh:?} unduh={lama}ms", k[1].chars().take(34).collect::<String>(), teks(&v, "status"), v["words"].as_object().is_some_and(|w| !w.is_empty()), punya.len(), u.len(), setuju, med(geser).map_or("-".into(), |x| x.to_string()), beda.len());
             // Sumbernya membatasi permintaan beruntun.
             std::thread::sleep(Duration::from_secs(5))
         }

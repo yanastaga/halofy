@@ -30,6 +30,8 @@ pub struct Lengkap {
     pub saring_menu: Isian,
     pub saring_sisi: Isian,
     pub cari_sisi: bool,
+    /// Deretan jenis di koleksi digeser ke ujung kanannya.
+    pub keping_ujung: bool,
     /// Kolom kiri cuma menampilkan playlist buatan sendiri.
     pub sendiri: bool,
     /// Panel kanan menampilkan yang baru diputar, bukan antrean.

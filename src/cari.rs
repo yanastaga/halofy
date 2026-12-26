@@ -684,6 +684,16 @@ fn buang_nomor(u: &str, l: &[String], n: &[usize]) -> Result<String, String> {
 }
 
 // ---- radio dan saran lagu
+/// Playlist buatan Spotify khusus untuk akun ini (Daily Mix, Discover Weekly, dan sejenisnya).
+fn pribadi(v: &Value, nama: &str) -> Option<Value> {
+    daftar(&v["playlists"])
+        .iter()
+        .find(|x| {
+            let id = t(x, "uri").rsplit(':').next().unwrap_or("");
+            t(x, "author") == "Spotify" && (id.starts_with("37i9dQZF1E") || id.starts_with("37i9dQZEVX")) && t(x, "name").trim().eq_ignore_ascii_case(nama)
+        })
+        .and_then(butir)
+}
 /// Radio buatan Spotify untuk satu artis.
 fn radio_artis(a: &str) -> Option<Value> {
     let q = bersih(a);
@@ -883,16 +893,6 @@ pub fn perangkat() -> String {
         json!({ "alat": l, "jam": jam.join().unwrap_or(Value::Null) }).to_string()
     }))
 }
-/// Playlist buatan Spotify khusus untuk akun ini (Daily Mix, Discover Weekly, dan sejenisnya).
-fn pribadi(v: &Value, nama: &str) -> Option<Value> {
-    daftar(&v["playlists"])
-        .iter()
-        .find(|x| {
-            let id = t(x, "uri").rsplit(':').next().unwrap_or("");
-            t(x, "author") == "Spotify" && (id.starts_with("37i9dQZF1E") || id.starts_with("37i9dQZEVX")) && t(x, "name").trim().eq_ignore_ascii_case(nama)
-        })
-        .and_then(butir)
-}
 fn jam() -> u64 {
     SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
@@ -902,7 +902,7 @@ pub fn lupakan_beranda() {
     let _ = std::fs::remove_file(berkas_isi());
     let _ = std::fs::remove_file(sistem().join("rilis.json"));
 }
-/// Isi beranda: playlist pribadi, mix, artis, radio, dan podcast. a = artis yang paling sering ada di playlist user, dipisah |.
+/// Isi beranda: yang sering didengar, artis, dan podcast. a = artis yang paling sering ada di playlist user, dipisah |.
 /// Hasilnya disimpan 6 jam supaya beranda langsung penuh waktu dibuka lagi.
 pub fn beranda(a: &str) -> String {
     static SATU: Mutex<()> = Mutex::new(());
@@ -928,10 +928,7 @@ pub fn beranda(a: &str) -> String {
         };
     }
     // (kelompok, kata cari, jenis, jumlah)
-    let mut l: Vec<(&str, String, &str, &str)> = vec![("harian", "Daily Mix".into(), "playlist", "10")];
-    l.extend(["Discover Weekly", "Release Radar", "On Repeat", "Repeat Rewind"].map(|n| ("untuk", n.to_string(), "playlist", "4")));
-    l.extend(artis.iter().take(6).map(|n| ("mix", format!("{n} Mix"), "playlist", "5")));
-    l.extend(["Hip Hop Mix", "R&B Mix", "Chill Mix", "Pop Mix", "Moody Mix", "Happy Mix"].map(|n| ("mix", n.to_string(), "playlist", "8")));
+    let mut l: Vec<(&str, String, &str, &str)> = vec![];
     l.extend(artis.iter().map(|n| ("artis", n.clone(), "artist", "1")));
     l.push(("podcast", "podcast indonesia".into(), "show", "14"));
     let hasil = Mutex::new(vec![Value::Null; l.len()]);
@@ -968,24 +965,20 @@ pub fn beranda(a: &str) -> String {
     };
     for ((k, q, ..), v) in l.iter().zip(&hasil) {
         match *k {
-            "harian" => (1..=6).for_each(|i| taruh("untuk", pribadi(v, &format!("Daily Mix {i}")))),
             "artis" => {
                 taruh("artis", daftar(&v["artists"]).first().filter(|x| t(x, "name").eq_ignore_ascii_case(q)).and_then(butir));
-                let r = json!({"playlists": v["top_recommendations"]["playlists"]});
-                taruh("radio", pribadi(&r, &format!("{q} Radio")))
             }
-            "podcast" => butiran(&v["shows"]).into_iter().for_each(|x| taruh("podcast", Some(x))),
-            k => taruh(k, pribadi(v, q)),
+            _ => butiran(&v["shows"]).into_iter().for_each(|x| taruh("podcast", Some(x))),
         }
     }
-    if o["untuk"].as_array().is_none_or(|x| x.is_empty()) {
+    if hasil.iter().all(|v| v.is_null()) {
         // Spotify belum siap: pakai yang lama kalau ada.
         return if lama["isi"].is_object() { lama["isi"].to_string() } else { json!({"salah": "Spotify isn't ready yet."}).to_string() };
     }
     // Masih ada yang gagal: bagian yang kosong diisi dari simpanan lama, dan dimuat lagi 5 menit kemudian.
     let kurang = hasil.iter().any(|v| v.is_null());
     if kurang {
-        for k in ["mix", "artis", "radio", "podcast"] {
+        for k in ["artis", "podcast"] {
             if o[k].as_array().is_none_or(|x| x.is_empty()) && lama["isi"][k].is_array() {
                 o[k] = lama["isi"][k].clone()
             }
