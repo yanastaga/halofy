@@ -1,3 +1,4 @@
 tunggu 5000
 foto pertama.png
+tunggu 1200
 tutup

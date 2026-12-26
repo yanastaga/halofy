@@ -283,8 +283,8 @@ impl Pulau {
         Some(Tombol::Buka)
     }
     #[cfg(feature = "uji")]
-    pub fn mekarkan(&mut self) {
-        (self.mekar.ke, self.pergi) = (1.0, Instant::now() + std::time::Duration::from_secs(5))
+    pub fn mekarkan(&mut self, y: bool) {
+        (self.mekar.ke, self.pergi) = (y as u8 as f32, Instant::now() + std::time::Duration::from_secs(5))
     }
     fn klik(&mut self) {
         let Some(b) = self.tombol(self.kursor.0, self.kursor.1) else { return };

@@ -404,6 +404,15 @@ impl Kanvas {
             return;
         }
         if let Ok(m) = self.c.borrow_mut().screenshot() {
+            // Namanya berakhiran .film: tiap gambar ditambahkan ke satu berkas, didahului jamnya (ms), sampai permintaannya dihapus.
+            if n.trim().ends_with(".film") {
+                let mut o = (crate::data::kini() as u64).to_le_bytes().to_vec();
+                o.extend(m.pixels().flat_map(|p| [p.r, p.g, p.b, p.a]));
+                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(n.trim()) {
+                    let _ = std::io::Write::write_all(&mut f, &o);
+                }
+                return;
+            }
             if !n.trim().is_empty() {
                 let b: Vec<u8> = m.pixels().flat_map(|p| [p.r, p.g, p.b, p.a]).collect();
                 let _ = image::save_buffer(n.trim(), &b, m.width() as u32, m.height() as u32, image::ExtendedColorType::Rgba8);

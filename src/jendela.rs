@@ -37,6 +37,8 @@ static KABEL: OnceLock<EventLoopProxy<Pesan>> = OnceLock::new();
 static MENUNGGU: AtomicBool = AtomicBool::new(false);
 static ADA: AtomicBool = AtomicBool::new(false);
 static DEPAN: AtomicBool = AtomicBool::new(false);
+/// Windows tetap menganggap jendela di depan walau sudah dikecilkan lewat Win+M, jadi ini dicatat sendiri.
+static KECIL: AtomicBool = AtomicBool::new(false);
 
 pub enum Pesan {
     Tampil,
@@ -63,7 +65,7 @@ pub fn kirim(p: Pesan) {
 }
 /// Jendela utama sedang dipakai (ada di depan dan tidak dikecilkan).
 pub fn di_depan() -> bool {
-    DEPAN.load(Ordering::Relaxed)
+    DEPAN.load(Ordering::Relaxed) && !KECIL.load(Ordering::Relaxed)
 }
 pub fn ada() -> bool {
     ADA.load(Ordering::Relaxed)
@@ -583,7 +585,7 @@ impl Jendela {
             // Tampilan layar penuh tanpa benar-benar memenuhi layar.
             "anggap-penuh" => drop(self.dengan(|a| a.penuh = n(1) > 0.0)),
             "belakang" => DEPAN.store(false, Ordering::Relaxed),
-            "mekar" => self.pulau.mekarkan(),
+            "mekar" => self.pulau.mekarkan(b.get(1) != Some(&"0")),
             "tutup" => el.exit(),
             _ => println!("langkah tidak dikenal: {t}"),
         }
@@ -655,7 +657,10 @@ impl ApplicationHandler<Pesan> for Jendela {
         }
         let k = self.app.as_ref().map_or(1.0, |a| a.k.k);
         match e {
-            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.ukur(),
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                KECIL.store(self.win.as_ref().is_some_and(|w| w.is_minimized() == Some(true)), Ordering::Relaxed);
+                self.ukur()
+            }
             WindowEvent::Moved(p) => {
                 if let Some(w) = self.win.as_ref().filter(|w| !w.is_maximized() && w.fullscreen().is_none()) {
                     self.biasa = Some((p, w.inner_size()))
@@ -747,11 +752,15 @@ pub fn jalankan(p: Arc<Pusat>) -> Result<(), String> {
                 match b.strip_prefix("tunggu ").and_then(|n| n.parse().ok()) {
                     Some(n) => std::thread::sleep(Duration::from_millis(n)),
                     None => {
+                        // Fotonya ditunggu sampai jadi, karena mesin tanpa kartu grafis bisa butuh beberapa detik untuk satu gambar.
+                        let foto = b.strip_prefix("foto ").map(std::path::Path::new);
+                        if let Some(f) = foto {
+                            let _ = std::fs::remove_file(f);
+                        }
                         kirim(Pesan::Uji(b.into()));
-                        // Fotonya ditunggu sampai jadi.
-                        for _ in 0..if b.starts_with("foto") { 100 } else { 1 } {
+                        for _ in 0..foto.map_or(1, |_| 700) {
                             std::thread::sleep(Duration::from_millis(30));
-                            if !crate::data::folder().join("potret").exists() {
+                            if foto.is_some_and(|f| f.exists()) {
                                 break;
                             }
                         }

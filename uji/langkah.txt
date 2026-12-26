@@ -24,4 +24,5 @@ foto pulau1.png
 mekar
 tunggu 1500
 foto pulau2.png
+tunggu 1200
 tutup
