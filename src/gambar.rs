@@ -7,14 +7,8 @@ use std::io::Read;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-#[cfg(asli)]
-#[path = "windows/kodek.rs"]
-mod kodek;
-#[cfg(not(asli))]
-#[path = "lintas/kodek.rs"]
-mod kodek;
-pub use kodek::buka;
-use kodek::persegi;
+pub use crate::kodek::buka;
+use crate::kodek::persegi;
 
 /// Foto dari laptop dijadikan sampul playlist: dipotong persegi di tengah, diputar sesuai arah kameranya, dan dikecilkan.
 /// Hasilnya berkas JPEG kecil dan gambar untuk pratinjaunya.
@@ -205,12 +199,6 @@ impl Kumpulan {
     /// Masih ada gambar yang sedang memudar masuk.
     pub fn memudar(&self) -> bool {
         self.isi.values().any(|(i, t, m)| matches!(i, Isi::Ada(..)) && *t == self.ke && *m < 1.0)
-    }
-    /// Layar dibuat ulang: semua gambar harus dibuat lagi.
-    #[cfg(asli)]
-    pub fn kosongkan(&mut self) {
-        self.isi.clear();
-        self.muatan = 0
     }
 }
 

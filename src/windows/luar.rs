@@ -111,7 +111,6 @@ thread_local! {
     static IKON: RefCell<Option<[HICON; 4]>> = const { RefCell::new(None) };
     static BAKI: Cell<bool> = const { Cell::new(false) };
 }
-pub const TOMBOL: [&str; 3] = ["prev", "toggle", "next"];
 /// Gambar tombolnya dibuat sendiri: 0 mundur, 1 putar, 2 jeda, 3 maju.
 fn ikon(i: usize, u: i32, putih: bool) -> Result<HICON> {
     let segi = |x: f32, y: f32, a: f32, b: f32| x >= a && x <= b && (y - 0.5).abs() <= 0.34 * (1.0 - (x - a) / (b - a));
@@ -179,7 +178,8 @@ pub const KLIK_BAKI: u32 = WM_APP + 6;
 fn data_baki(h: HWND) -> NOTIFYICONDATAW {
     NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: h, uID: 1, ..Default::default() }
 }
-pub fn baki(h: HWND, y: bool) {
+pub fn baki(y: bool) {
+    let Some(h) = jendela::utama() else { return };
     let mut d = data_baki(h);
     if !y {
         if BAKI.replace(false) {
@@ -199,9 +199,9 @@ pub fn baki(h: HWND, y: bool) {
     }
 }
 /// Explorer dibuka ulang: ikonnya hilang, jadi dipasang lagi.
-pub fn baki_lagi(h: HWND) {
+pub fn baki_lagi() {
     if BAKI.replace(false) {
-        baki(h, true)
+        baki(true)
     }
 }
 pub fn ada_baki() -> bool {
@@ -270,12 +270,21 @@ pub fn perintah(a: &[String]) -> Option<i32> {
         let _ = AllowSetForegroundWindow(ASFW_ANY);
         SendMessageTimeoutW(h, WM_COPYDATA, WPARAM(0), LPARAM(&c as *const _ as isize), SMTO_ABORTIFHUNG, 4000, Some(&mut r))
     };
-    if let Ok(t) = std::fs::read_to_string(berkas_jawab()) {
-        tulis(&t);
-        let _ = std::fs::remove_file(berkas_jawab());
+    // Baris pertama jawabannya kode: 1 = berhasil, 2 = ditolak dengan alasan.
+    let mut jawab = None;
+    for _ in 0..if r == 1 { 210 } else { 0 } {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        if let Ok(t) = std::fs::read_to_string(berkas_jawab()) {
+            let _ = std::fs::remove_file(berkas_jawab());
+            jawab = t.split_once('\n').map(|(k, t)| (k == "1", k == "2", t.to_string()));
+            break;
+        }
     }
-    if r != 1 && r != 2 {
+    let (ok, tolak, t) = jawab.unwrap_or_default();
+    if !t.is_empty() {
+        tulis(&t)
+    } else if !ok && !tolak {
         tulis("Halofy didn't answer.")
     }
-    Some(if r == 1 { 0 } else { 1 })
+    Some(if ok { 0 } else { 1 })
 }

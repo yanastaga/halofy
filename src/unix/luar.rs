@@ -90,10 +90,6 @@ fn berkas_mulai() -> PathBuf {
 fn berkas_mulai() -> PathBuf {
     std::env::home_dir().unwrap_or_default().join("Library/LaunchAgents/io.github.yanastaga.halofy.plist")
 }
-#[cfg(windows)]
-fn berkas_mulai() -> PathBuf {
-    sistem().join("mulai-uji.txt")
-}
 /// Alamat Halofy sendiri. Di dalam AppImage, yang dipakai berkas AppImage-nya.
 fn program() -> PathBuf {
     std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok()).unwrap_or_default()
@@ -213,13 +209,6 @@ mod tray {
         BAKI.with(|b| b.borrow().is_some())
     }
 }
-#[cfg(windows)]
-mod tray {
-    pub fn pasang(_: bool) {}
-    pub fn ada() -> bool {
-        false
-    }
-}
 pub fn baki(y: bool) {
     if !cfg!(feature = "uji") {
         tray::pasang(y)
@@ -322,14 +311,6 @@ mod pintu {
             Err(e) => crate::data::catat(format!("pintu perintah: {e}")),
         }
     }
-}
-/// Versi coba-coba di Windows tidak menerima perintah.
-#[cfg(windows)]
-mod pintu {
-    pub fn suruh(_: &str) -> Option<(u8, String)> {
-        None
-    }
-    pub fn buka() {}
 }
 /// Benar kalau belum ada Halofy lain. Kalau sudah ada, yang itu dimunculkan.
 pub fn sendirian(diam: bool) -> bool {

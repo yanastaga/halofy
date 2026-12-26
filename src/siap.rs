@@ -151,7 +151,7 @@ impl App {
         if !masuk::ada() || !soloist::keadaan().masuk {
             l.push(pilihan(if masuk::ada() { "Set up player" } else { "Connect Spotify" }, |a| a.siap_buka()))
         }
-        if cfg!(asli) {
+        if cfg!(windows) {
             l.push(pilihan("Use the Spotify app instead", |a| {
                 a.ganti_mesin(false);
                 a.kabari("Back to the Spotify app")
@@ -161,7 +161,7 @@ impl App {
             return l;
         }
         l.push(pilihan("Log out", |a| {
-            a.buka_dialog("Log out?", "", Bentuk::Tanya(if cfg!(asli) { "Halofy forgets this account and your Soloist key, then goes back to the Spotify app." } else { "Halofy forgets this account and your Soloist key." }.into(), "Log out"), |a, _| {
+            a.buka_dialog("Log out?", "", Bentuk::Tanya(if cfg!(windows) { "Halofy forgets this account and your Soloist key, then goes back to the Spotify app." } else { "Halofy forgets this account and your Soloist key." }.into(), "Log out"), |a, _| {
                 a.lupakan_akun(); // riwayatnya tidak ikut ke akun berikutnya
                 cari::lupakan_beranda();
                 a.setelan["lihat"] = false.into();
@@ -169,7 +169,7 @@ impl App {
                 masuk::keluar();
                 soloist::lupa_kunci(); // sebelum mesinnya diganti, supaya pemutarnya tidak dinyalakan lagi
                 std::thread::spawn(soloist::keluar);
-                a.ganti_mesin(!cfg!(asli));
+                a.ganti_mesin(!cfg!(windows));
                 a.kabari("Logged out")
             })
         }));
@@ -222,7 +222,7 @@ impl App {
         let Some(s) = self.siapnya().cloned() else { return };
         let isi = self.dialog.as_ref().is_some_and(|d| !d.isian.teks().trim().is_empty());
         let (judul, ket, tg) = match s.l {
-            Langkah::Akun => (if cfg!(asli) { "Play without the Spotify app" } else { "Connect to Spotify" }, "Connect your account once and Halofy plays music on its own. On Spotify Free you can browse and search.", 464.0),
+            Langkah::Akun => (if cfg!(windows) { "Play without the Spotify app" } else { "Connect to Spotify" }, "Connect your account once and Halofy plays music on its own. On Spotify Free you can browse and search.", 464.0),
             Langkah::Browser => ("Finish in your browser", "Log in to Spotify there, then choose Agree. This window moves on by itself.", 212.0),
             Langkah::Kunci => ("Add the player", "Soloist is Spotify's own player and needs Premium. On Spotify Free, choose Just browse.", 382.0),
             Langkah::Pasang => ("Installing the player...", "Downloading Soloist straight from Spotify, about 10 MB.", 212.0),

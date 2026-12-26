@@ -3,6 +3,6 @@
 #[path = "windows/brankas.rs"]
 mod isi;
 #[cfg(unix)]
-#[path = "lintas/brankas.rs"]
+#[path = "unix/brankas.rs"]
 mod isi;
 pub use isi::*;

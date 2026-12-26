@@ -3,6 +3,6 @@
 #[path = "windows/penjaga.rs"]
 mod isi;
 #[cfg(unix)]
-#[path = "lintas/penjaga.rs"]
+#[path = "unix/penjaga.rs"]
 mod isi;
 pub use isi::*;

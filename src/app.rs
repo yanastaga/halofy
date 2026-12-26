@@ -761,18 +761,6 @@ impl App {
         self.ikon = gambar::buka(include_bytes!("../ikon.png"), 96).ok().and_then(|m| self.k.jadikan(&m));
         self.pasang_latar(gambar::latar(&gambar::polos()));
     }
-    #[cfg(asli)]
-    pub fn ganti_kanvas(&mut self, k: Kanvas) {
-        self.k = k;
-        self.g.kosongkan();
-        self.pita.clear();
-        self.alas = None;
-        (self.cover, self.cover_lama, self.cover_mini, self.latar, self.latar_lama) = (None, None, None, None, None);
-        self.siapkan_gambar();
-        self.lirik.bersih();
-        self.cover_id = 0;
-        self.kabar_spotify()
-    }
 
     // ---------- tugas di belakang layar ----------
     pub fn kerja<T: Send + 'static>(&self, f: impl FnOnce() -> T + Send + 'static, lalu: impl FnOnce(&mut App, T) + Send + 'static) {

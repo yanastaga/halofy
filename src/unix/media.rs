@@ -212,10 +212,6 @@ mod isi {
 }
 #[cfg(target_os = "macos")]
 use crate::mac::media as isi;
-#[cfg(windows)]
-mod isi {
-    pub fn kabari(_: &std::sync::Arc<super::Pusat>, _: &super::Data) {}
-}
 /// Dipanggil dari utas jendela tiap ada kabar lagu.
 pub fn kabari(p: &Arc<Pusat>, d: &Data) {
     if !cfg!(feature = "uji") || std::env::var_os("HALO_UJI_MEDIA").is_some() {

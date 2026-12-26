@@ -2,11 +2,11 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::time::Duration;
 
-#[cfg(asli)]
+#[cfg(windows)]
 #[path = "windows/suara.rs"]
 mod sumber;
-#[cfg(not(asli))]
-#[path = "lintas/suara.rs"]
+#[cfg(unix)]
+#[path = "unix/suara.rs"]
 mod sumber;
 pub use sumber::Senyap;
 

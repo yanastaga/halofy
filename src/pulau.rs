@@ -163,7 +163,7 @@ mod alam {
             Some((p.x as f32, p.y as f32, unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } < 0))
         }
         pub fn layar_penuh(&mut self) -> bool {
-            false
+            crate::bantu::layar_penuh()
         }
         pub fn turun(&self) -> f32 {
             0.0
@@ -211,7 +211,7 @@ impl Pulau {
         self.letak = (p.x + (u.width as i32 - uk.width as i32) / 2, p.y + (self.alam.turun() * k) as i32);
         // Uji di laptop sendiri: di luar layar supaya tidak mengganggu yang sedang dikerjakan.
         #[cfg(all(feature = "uji", windows))]
-        {
+        if std::env::var_os("HALO_UJI_TAMPAK").is_none() {
             self.letak.0 -= 9000
         }
         let di = PhysicalPosition::new(self.letak.0, self.letak.1);
@@ -231,7 +231,7 @@ impl Pulau {
             #[cfg(windows)]
             {
                 use winit::platform::windows::WindowAttributesExtWindows;
-                a = a.with_skip_taskbar(true).with_undecorated_shadow(false)
+                a = a.with_skip_taskbar(true).with_undecorated_shadow(false).with_class_name("HalofyPulau")
             }
             let (w, l, g) = gl::buat(el, a, true)?;
             #[cfg(target_os = "macos")]

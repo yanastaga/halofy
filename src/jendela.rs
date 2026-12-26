@@ -1,6 +1,10 @@
-// Jendela utama di Mac dan Linux: garis judul buatan sendiri, layar penuh, dan putaran gambar. Irama gambarnya sama dengan versi Windows.
+// Jendela utama di semua sistem: garis judul buatan sendiri, layar penuh, dan putaran gambar.
 use crate::app::App;
-use crate::data::{catat, kunci, simpan, sistem};
+use crate::data::{catat, simpan, sistem};
+#[cfg(unix)]
+use crate::data::kunci;
+#[cfg(windows)]
+pub use crate::bantu::*;
 use crate::gl;
 use crate::kanvas::{Kanvas, Rak};
 use crate::luar;
@@ -11,7 +15,9 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex, OnceLock};
+#[cfg(unix)]
+use std::sync::Mutex;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
@@ -23,6 +29,7 @@ use winit::window::{CursorIcon, Fullscreen, ResizeDirection, Window, WindowId};
 pub const NAMA: &str = "Halofy";
 /// Mac memakai tiga tombol bulatnya sendiri di kiri atas.
 const MAC: bool = cfg!(target_os = "macos");
+const WINDOWS: bool = cfg!(windows);
 pub static DI_TRAY: AtomicBool = AtomicBool::new(false);
 /// Tautan yang diminta waktu Halofy belum terbuka.
 pub static AWAL: OnceLock<String> = OnceLock::new();
@@ -34,6 +41,11 @@ static DEPAN: AtomicBool = AtomicBool::new(false);
 pub enum Pesan {
     Tampil,
     Bangun,
+    /// Jendelanya sedang ditarik; Windows menahan putaran biasa.
+    #[cfg(windows)]
+    Detak,
+    #[cfg(windows)]
+    Tema,
     Kabar,
     Penuh(bool),
     Tombol(&'static str),
@@ -63,6 +75,7 @@ pub fn tampilkan() {
     kirim(Pesan::Tampil)
 }
 /// Garis tepinya digambar sendiri, jadi tidak ada yang perlu diberi tahu.
+#[cfg(unix)]
 pub fn warna(_: u32) {}
 /// Ada hasil tugas atau gambar baru: bangunkan jendelanya.
 pub fn bangunkan() {
@@ -76,6 +89,7 @@ pub fn kabar() {
 pub fn minta_penuh(y: bool) {
     kirim(Pesan::Penuh(y))
 }
+#[cfg(unix)]
 pub fn siapkan() {
     // XWayland dipakai lebih dulu, karena di Wayland program tidak boleh menentukan letak jendelanya dan Dynamic Island jadi tidak bisa.
     #[cfg(target_os = "linux")]
@@ -84,13 +98,16 @@ pub fn siapkan() {
         std::env::remove_var("WAYLAND_SOCKET")
     }
 }
+#[cfg(unix)]
 pub fn pesan(t: &str) {
     luar::pesan(t)
 }
+#[cfg(unix)]
 pub fn sendirian(diam: bool) -> bool {
     luar::sendirian(diam)
 }
 /// Pencarian lewat aplikasi Spotify cuma ada di Windows.
+#[cfg(unix)]
 pub fn spotify() -> Option<u32> {
     None
 }
@@ -99,24 +116,27 @@ pub fn pilih_gambar() -> Option<PathBuf> {
     if let Some(f) = std::env::var_os("HALO_UJI_GAMBAR") {
         return Some(f.into());
     }
+    #[cfg(windows)]
+    return berkas_gambar();
+    #[cfg(unix)]
     luar::pilih_gambar()
 }
 
 // ---------- papan klip ----------
 /// Versi uji punya papan klip sendiri, supaya punya pengguna tidak tertimpa.
-#[cfg(any(feature = "uji", windows))]
+#[cfg(all(feature = "uji", unix))]
 static PAPAN: Mutex<String> = Mutex::new(String::new());
-#[cfg(any(feature = "uji", windows))]
+#[cfg(all(feature = "uji", unix))]
 pub fn salin(t: &str) -> bool {
     *kunci(&PAPAN) = t.into();
     true
 }
-#[cfg(any(feature = "uji", windows))]
+#[cfg(all(feature = "uji", unix))]
 pub fn tempel() -> String {
     kunci(&PAPAN).clone()
 }
 /// Di Linux isinya hilang kalau pemegangnya dibuang, jadi disimpan selama program jalan.
-#[cfg(not(any(feature = "uji", windows)))]
+#[cfg(all(not(feature = "uji"), unix))]
 fn papan<T>(f: impl FnOnce(&mut arboard::Clipboard) -> Result<T, arboard::Error>) -> Option<T> {
     static P: Mutex<Option<arboard::Clipboard>> = Mutex::new(None);
     let mut g = kunci(&P);
@@ -125,11 +145,11 @@ fn papan<T>(f: impl FnOnce(&mut arboard::Clipboard) -> Result<T, arboard::Error>
     }
     f(g.as_mut()?).ok()
 }
-#[cfg(not(any(feature = "uji", windows)))]
+#[cfg(all(not(feature = "uji"), unix))]
 pub fn salin(t: &str) -> bool {
     papan(|p| p.set_text(t)).is_some()
 }
-#[cfg(not(any(feature = "uji", windows)))]
+#[cfg(all(not(feature = "uji"), unix))]
 pub fn tempel() -> String {
     papan(|p| p.get_text()).unwrap_or_default()
 }
@@ -163,6 +183,8 @@ struct Jendela {
     rupa: usize,
     klik: Option<(Instant, (f32, f32))>,
     tersembunyi: bool,
+    /// Dibesarkan begitu dimunculkan dari tray.
+    besarkan: bool,
     tertutup: bool,
     mengetik: bool,
     /// Letak dan ukuran jendela waktu tidak dibesarkan.
@@ -188,7 +210,7 @@ impl Jendela {
     }
     fn buat(&mut self, el: &ActiveEventLoop) -> Result<(), String> {
         let mut a = Window::default_attributes().with_title(NAMA).with_inner_size(LogicalSize::new(1360.0, 860.0)).with_min_inner_size(LogicalSize::new(780.0, 560.0)).with_decorations(MAC).with_visible(false);
-        if let Ok(g) = image::load_from_memory(include_bytes!("../../ikon.png")) {
+        if let Ok(g) = image::load_from_memory(include_bytes!("../ikon.png")) {
             let g = g.resize_exact(128, 128, image::imageops::FilterType::Triangle).into_rgba8();
             a = a.with_window_icon(winit::window::Icon::from_rgba(g.into_raw(), 128, 128).ok())
         }
@@ -202,9 +224,20 @@ impl Jendela {
             use winit::platform::x11::WindowAttributesExtX11;
             a = a.with_name("halofy", "halofy")
         }
+        #[cfg(windows)]
+        {
+            use winit::platform::windows::{CornerPreference, WindowAttributesExtWindows};
+            // Bayangan, sudut bulat, dan gerakan mengecilnya tetap dari Windows.
+            a = a.with_class_name(NAMA_KELAS).with_undecorated_shadow(true).with_corner_preference(CornerPreference::Round).with_skip_taskbar(cfg!(feature = "uji"))
+        }
         let mut besar = true;
         let l: Vec<i32> = std::fs::read_to_string(letak()).unwrap_or_default().split_whitespace().filter_map(|x| x.parse().ok()).collect();
-        if let [x, y, w, t, b] = l[..] {
+        let l = match l[..] {
+            [x, y, w, t, b, 2] => Some((x, y, w, t, b)),
+            [a, b, c, d, e] => Some((a, b, c - a, d - b, e)),
+            _ => None,
+        };
+        if let Some((x, y, w, t, b)) = l {
             // Layarnya bisa saja sudah dicabut.
             let di = el.available_monitors().any(|m| {
                 let (p, u) = (m.position(), m.size());
@@ -219,25 +252,36 @@ impl Jendela {
             // Jendela uji di laptop ditaruh di luar layar supaya tidak mengganggu.
             besar = false;
             a = a.with_active(false).with_inner_size(PhysicalSize::new(1360, 860));
-            if cfg!(windows) {
+            if WINDOWS && std::env::var_os("HALO_UJI_TAMPAK").is_none() {
                 a = a.with_position(PhysicalPosition::new(-6000, 0))
             }
         }
-        let (win, layar, g) = gl::buat(el, a, !MAC)?;
+        let (win, layar, g) = gl::buat(el, a, !MAC && !WINDOWS)?;
         #[cfg(target_os = "macos")]
         crate::mac::rapikan_utama(&win);
+        #[cfg(windows)]
+        {
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            if let Ok(RawWindowHandle::Win32(h)) = win.window_handle().map(|h| h.as_raw()) {
+                titip(h.hwnd.get())
+            }
+            if !cfg!(feature = "uji") {
+                crate::hemat::pantau()
+            }
+        }
         let (u, k) = (win.inner_size(), win.scale_factor() as f32);
         let kanvas = Kanvas::baru(g, Box::new(layar), self.rak.clone(), u.width, u.height, k)?;
         self.app = Some(App::baru(self.p.clone(), kanvas, u.width as f32 / k, u.height as f32 / k));
         self.win = Some(win.clone());
         // Pertama kali dibuka: langsung ke penyiapan, karena tanpa akun tidak ada yang bisa ditampilkan.
-        if !crate::masuk::ada() {
+        if crate::soloist::nyala() && !crate::masuk::ada() {
             self.dengan(|a| a.siap_buka());
         }
-        if besar {
+        self.tersembunyi = DI_TRAY.load(Ordering::Relaxed);
+        self.besarkan = besar;
+        if !self.tersembunyi && std::mem::take(&mut self.besarkan) {
             win.set_maximized(true)
         }
-        self.tersembunyi = DI_TRAY.load(Ordering::Relaxed);
         ADA.store(true, Ordering::Relaxed);
         self.ukur();
         if !self.tersembunyi {
@@ -268,7 +312,7 @@ impl Jendela {
                 a.lirik.bersih()
             }
             a.k.ukuran(u.width, u.height);
-            a.k.sudut.set(if MAC || besar || penuh { 0.0 } else { 12.0 });
+            a.k.sudut.set(if MAC || WINDOWS || besar || penuh { 0.0 } else { 12.0 });
             (a.w, a.t) = (u.width as f32 / k, u.height as f32 / k);
             (a.besar, a.penuh) = (besar, penuh)
         });
@@ -323,6 +367,13 @@ impl Jendela {
         if let Some(jaga) = self.dengan(|a| a.main && a.ya("terjaga") && crate::soloist::di_sini()) {
             luar::terjaga(jaga)
         }
+        #[cfg(windows)]
+        {
+            if let (Some(h), Some((main, ada))) = (utama(), self.dengan(|a| (a.main, a.ada_lagu() && a.d.iklan == 0))) {
+                luar::segarkan_tombol(h, main, ada)
+            }
+            *crate::data::kunci(&LETAK) = self.tulisan_letak().map(|t| (letak(), t))
+        }
         self.rapikan_kursor();
         #[cfg(target_os = "macos")]
         if self.tersembunyi && crate::mac::aktif() {
@@ -340,10 +391,15 @@ impl Jendela {
         let Some(w) = self.win.clone() else { return };
         self.tersembunyi = false;
         w.set_visible(true);
+        if std::mem::take(&mut self.besarkan) {
+            w.set_maximized(true)
+        }
         if w.is_minimized() != Some(false) {
             w.set_minimized(false)
         }
         w.focus_window();
+        #[cfg(windows)]
+        ke_depan();
         self.segera()
     }
     fn sembunyikan(&mut self) {
@@ -359,9 +415,14 @@ impl Jendela {
         self.berikut = None
     }
     fn simpan_letak(&self) {
-        if let (false, Some((p, u)), Some(w)) = (cfg!(feature = "uji"), self.biasa, &self.win) {
-            let _ = simpan(&letak(), format!("{} {} {} {} {}", p.x, p.y, u.width, u.height, w.is_maximized() as u8));
+        if let (false, Some(t)) = (cfg!(feature = "uji"), self.tulisan_letak()) {
+            let _ = simpan(&letak(), t);
         }
+    }
+    fn tulisan_letak(&self) -> Option<String> {
+        let ((p, u), w) = (self.biasa?, self.win.as_ref()?);
+        // Angka terakhir menandai susunan ini; dulu yang disimpan tepi kanan dan bawahnya.
+        Some(format!("{} {} {} {} {} 2", p.x, p.y, u.width, u.height, (self.besarkan || w.is_maximized()) as u8))
     }
     fn perintah(&mut self, el: &ActiveEventLoop, t: &str) {
         let Some(w) = self.win.clone() else { return };
@@ -541,6 +602,10 @@ impl ApplicationHandler<Pesan> for Jendela {
         match p {
             Pesan::Tampil => self.munculkan(),
             Pesan::Bangun => {}
+            #[cfg(windows)]
+            Pesan::Detak => drop(self.langkah(el)),
+            #[cfg(windows)]
+            Pesan::Tema => drop(self.masukan(|a| a.terapkan())),
             Pesan::Kabar => {
                 self.dengan(|a| a.kabar_spotify());
                 if self.berikut.is_some() {
@@ -661,7 +726,9 @@ impl ApplicationHandler<Pesan> for Jendela {
         ADA.store(false, Ordering::Relaxed);
         self.simpan_letak();
         luar::baki(false);
-        luar::terjaga(false)
+        luar::terjaga(false);
+        #[cfg(windows)]
+        lepas()
     }
 }
 
@@ -706,6 +773,7 @@ pub fn jalankan(p: Arc<Pusat>) -> Result<(), String> {
         rupa: 1,
         klik: None,
         tersembunyi: false,
+        besarkan: false,
         tertutup: false,
         mengetik: false,
         biasa: None,

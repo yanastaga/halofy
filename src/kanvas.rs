@@ -1,14 +1,10 @@
 // Alat gambar. Bagian yang sama di semua sistem ada di sini: ukuran, warna, gaya teks, dan panel kaca.
-// Mesinnya Direct2D di Windows (windows/kanvas.rs) dan OpenGL di Mac serta Linux (lintas/kanvas.rs). Tidak ada mesin browser.
+// Mesinnya OpenGL (mesin.rs), sama di Windows, Mac, dan Linux. Tidak ada mesin browser.
 use crate::data::{agen, catat};
 use std::cell::Cell;
 use std::io::Read;
 
-#[cfg(asli)]
-#[path = "windows/kanvas.rs"]
-mod mesin;
-#[cfg(not(asli))]
-#[path = "lintas/kanvas.rs"]
+#[path = "mesin.rs"]
 mod mesin;
 pub use mesin::*;
 

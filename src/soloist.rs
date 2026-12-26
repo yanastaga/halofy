@@ -85,7 +85,7 @@ fn ubah(f: impl FnOnce(&mut Keadaan)) {
         let _ = t.send(String::new());
     }
 }
-#[cfg(asli)]
+#[cfg(windows)]
 pub fn pid() -> Option<u32> {
     Some(PID.load(Relaxed)).filter(|p| *p != 0)
 }
@@ -111,7 +111,7 @@ pub fn siapkan() {
     let s = std::fs::read_to_string(sistem().join("setelan.json")).unwrap_or_default();
     let v: Value = serde_json::from_str(&s).unwrap_or_default();
     // Di Mac dan Linux tidak ada pilihan lain.
-    NYALA.store(v["mesin"] == "soloist" || !cfg!(asli), Relaxed);
+    NYALA.store(v["mesin"] == "soloist" || !cfg!(windows), Relaxed);
     atur_lihat(v["lihat"] == true);
     if nyala() {
         mulai()
@@ -179,6 +179,22 @@ fn umur(f: &Path) -> Option<i64> {
     let h = t.split('(').find_map(|x| hari(x.split(')').next()?))?;
     Some(jam_kini() / 86_400_000 - h)
 }
+/// Kenapa programnya tidak mau jalan. Di Linux biasanya ada pustaka yang belum terpasang.
+fn sebab(f: &Path) -> String {
+    match proses(f).arg("--version").stdin(Stdio::null()).output() {
+        Err(e) => format!("tidak bisa dijalankan: {e}"),
+        Ok(o) => {
+            let t = String::from_utf8_lossy(&o.stderr).into_owned();
+            if let Some(p) = t.split("shared libraries: ").nth(1).and_then(|x| x.split(':').next()) {
+                return format!("!Spotify's player needs {p}, which isn't installed. Add it with your package manager, then try again.");
+            }
+            if t.contains("GLIBC") {
+                return "!Spotify's player needs a newer version of your Linux system.".into();
+            }
+            format!("tidak bisa dijalankan ({}): {}", o.status, t.chars().take(300).collect::<String>())
+        }
+    }
+}
 /// Berapa detik yang lalu programnya diunduh.
 fn diunduh() -> u64 {
     std::fs::metadata(program()).ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).map_or(0, |t| t.as_secs())
@@ -187,6 +203,10 @@ fn diunduh() -> u64 {
 pub fn pasang() -> Result<(), String> {
     let gagal = |e: String| {
         catat(format!("pasang Soloist: {e}"));
+        // Yang diawali tanda seru sudah ditulis untuk user.
+        if let Some(t) = e.strip_prefix('!') {
+            return t.into();
+        }
         "The player couldn't be downloaded from Spotify. Try again.".to_string()
     };
     let r = agen().get(SUMBER).timeout(Duration::from_secs(300)).call().map_err(|e| gagal(e.kind().to_string()))?;
@@ -203,7 +223,7 @@ fn pasang_dari(b: &[u8]) -> Result<(), String> {
     let r = if !asli(&baru) {
         Err("tanda tangannya bukan dari Spotify".to_string())
     } else if umur(&baru).is_none() {
-        Err("tidak bisa dijalankan".into())
+        Err(sebab(&baru))
     } else {
         std::fs::rename(&baru, &tujuan).map_err(|e| e.to_string())
     };
