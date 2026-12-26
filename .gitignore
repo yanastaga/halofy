@@ -1,0 +1,7 @@
+/target
+# Login, keys, settings and caches live here at runtime. Never commit them.
+sistem/
+*.dat
+*.exe
+*.log
+.env
