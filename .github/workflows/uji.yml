@@ -1,7 +1,7 @@
 name: Test
 on:
   push:
-    branches: [lintas]
+    branches: [main, lintas]
   workflow_dispatch:
 permissions:
   contents: read
@@ -47,3 +47,19 @@ jobs:
           path: |
             foto
             ${{ matrix.hasil }}
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          rustup default stable-x86_64-pc-windows-gnu
+      - run: cargo test --locked
+      - run: cargo run --locked --example rakit -- "$PWD/Halofy.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: Halofy.exe
