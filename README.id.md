@@ -36,6 +36,8 @@ Butuh Windows, internet, dan **Spotify Premium**. Halochord dibuat dan diuji di 
 4. Ambil kunci pribadimu di [halaman Soloist](https://developer.spotify.com/dashboard/soloist), lalu tempel. Halochord mengunduh Soloist langsung dari Spotify.
 5. Putar lagu di aplikasi Spotify, buka daftar perangkat, pilih **Halochord**. Setelah itu aplikasi Spotify boleh ditutup.
 
+**Tidak ada di sini:** unduhan offline, equalizer, crossfade, aktivitas teman, dan video musik. Di cara B, mix buatan Spotify seperti Discover Weekly, folder playlist, Jam, dan pengurutan antrean juga tidak tersedia.
+
 ## Data kamu
 
 Login dan kunci Soloist tersimpan di komputermu, di folder `sistem` di sebelah aplikasinya. Jangan bagikan folder itu. Tidak ada server, iklan, atau pelacakan. Judul lagu dan artis dikirim ke [LRCLIB](https://lrclib.net) untuk mencari lirik.
