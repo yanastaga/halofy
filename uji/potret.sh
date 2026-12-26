@@ -27,7 +27,7 @@ AKHIR=$PWD/pertama.png HALO_UJI_LANGKAH=$akar/uji/pertama.txt jalan pertama "$r"
 r=$(mktemp -d /tmp/hf.XXXX)
 if [ "$(uname)" = Darwin ]; then d="$r/Library/Application Support/Halofy/sistem"; else d=$r/data/halofy/sistem; fi
 mkdir -p "$d"
-echo '{"klien":"0123456789abcdef0123456789abcdef","segar":"tiruan"}' > "$d/akun.dat"
+echo '{"klien":"0123456789abcdef0123456789abcdef","segar":"R0"}' > "$d/akun.dat"
 AKHIR=$PWD/pulau2.png HALO_UJI_LANGKAH=$akar/uji/langkah.txt jalan utama "$r"
 cat "$d/error.log" 2>/dev/null
 kill $server
