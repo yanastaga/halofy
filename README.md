@@ -66,25 +66,80 @@ The Soloist player described below runs next to it and used about 85 MB more.
 
 You need Windows, an internet connection and **Spotify Premium**. Halofy was built and tested on Windows 11.
 
-**1. Get the app.** Download `Halofy.exe` from [Releases](https://github.com/yanastaga/halofy/releases/latest) and put it in a folder of its own, because it keeps its settings beside itself. The file is not signed, so Windows may warn you the first time. Each release is built by GitHub from the code in this repository, with its SHA-256 next to it.
+### 1. Get the app
 
-**2. Choose how music plays.**
+1. Download `Halofy.exe` from [Releases](https://github.com/yanastaga/halofy/releases/latest).
+2. Put it in a folder of its own, for example `Halofy` in your Documents. It keeps its settings beside itself.
+3. Open it. The file is not signed, so Windows may show a blue warning the first time. If you downloaded it from this page, choose **More info**, then **Run anyway**.
 
-### Option A: with the Spotify app
+Each release is built by GitHub from the code in this repository, with its SHA-256 next to it.
 
-Have the latest Spotify desktop app installed and logged in, then open Halofy. That's all. Spotify stays quietly in the background and has to keep running.
+### 2. Choose how music plays
 
-### Option B: without the Spotify app running
+Halofy only plays through Spotify's own players, so Premium is always required.
 
-Halofy can play through [Soloist](https://developer.spotify.com/personal/documentation/soloist), Spotify's own background player. It takes a few minutes, once:
+| | A. With the Spotify app | B. With Soloist |
+| --- | --- | --- |
+| **Setup** | None | A few minutes, once |
+| **Spotify app** | Has to stay open in the background | Can stay closed after setup |
+| **Best for** | Trying Halofy out | Using Halofy every day |
 
-1. In Halofy, click the profile button and choose **Play without the Spotify app**.
-2. Create an app in [Spotify's dashboard](https://developer.spotify.com/dashboard) with the redirect address `http://127.0.0.1:8989/login`. Tick **Web API** if you are asked.
-3. Paste its **Client ID** into Halofy and log in. The client secret is never needed.
-4. Get your personal key from [the Soloist page](https://developer.spotify.com/dashboard/soloist) and paste it in. Halofy downloads Soloist straight from Spotify.
-5. Play a song in the Spotify app, open its device list and pick **Halofy**. From then on, the Spotify app can stay closed.
+**For A,** install the latest Spotify desktop app, log in there, then open Halofy. That's all.
 
-In this mode you can't open Spotify's own mixes such as Discover Weekly, edit playlist folders, start a Jam or reorder the queue.
+**For B,** follow the three steps below. [Soloist](https://developer.spotify.com/personal/documentation/soloist) is Spotify's own background player, and Halofy downloads it straight from Spotify. You need the Spotify desktop app once, in the last step.
+
+### 3. Set up Soloist
+
+In Halofy, click the profile button at the top right and choose **Play without the Spotify app**. The window that opens walks you through it.
+
+**Step 1: connect your account**
+
+<img src="docs/setup-1.webp" width="560" alt="First setup window, with buttons to open the dashboard and copy the address, and a field for the Client ID">
+
+1. Click **Open dashboard**, log in with your Spotify account and choose **Create app**.
+2. Give it any name and description.
+3. Click **Copy address** in Halofy and paste it under **Redirect URIs**, then click **Add**. It has to be exactly `http://127.0.0.1:8989/login`.
+4. Tick **Web API** if you are asked, accept Spotify's terms and save.
+5. Copy the **Client ID** from the app's page, paste it into Halofy and click **Log in**. Your browser opens; choose **Agree**. Halofy never needs the client secret.
+
+**Step 2: add the player**
+
+<img src="docs/setup-2.webp" width="560" alt="Second setup window, with a field for the Soloist key">
+
+1. Click **Open page** and create your Soloist key there.
+2. Paste it into Halofy and click **Install player**. The download is about 10 MB.
+
+The key is personal, like a password. Don't share it.
+
+**Step 3: pick Halofy once**
+
+<img src="docs/setup-3.webp" width="560" alt="Third setup window, waiting for Halofy to be picked in Spotify">
+
+1. Open the Spotify app on the same computer, with the same account, and play any song.
+2. Click the devices icon at the bottom right and choose **Halofy**.
+3. If Windows asks about network access, choose **Allow**.
+
+Halofy says you're all set. From now on the Spotify app can stay closed.
+
+### If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| The browser says the redirect address is invalid | Open your app in the dashboard, click **Edit** next to **App details**, and check that the address is exactly `http://127.0.0.1:8989/login`, with `http` and no slash at the end. |
+| "A Client ID has 32 letters and numbers" | Copy the Client ID again. The client secret looks similar but won't work. |
+| Halofy is not in Spotify's device list | Keep the setup window open, check that both use the same account, and allow Halofy and Soloist through the Windows firewall. |
+| Login works, but your library stays empty | If the Client ID belongs to someone else, they have to add you first. See below. |
+| "The player keeps stopping" | Create a new Soloist key. In Halofy, choose **Log out** in the profile menu, then do the setup again with the new key. |
+
+Spotify makes each Soloist version stop working after 90 days. Halofy fetches a new one by itself before that.
+
+### Setting it up for family or friends
+
+They don't each need an app in the dashboard. Open yours, go to **User Management** and add their name and the exact email of their Spotify account. Spotify allows [up to five people besides you](https://developer.spotify.com/personal/documentation/web-api/concepts/user-management). They can then use your Client ID in step 1, but each of them needs Spotify Premium and their own Soloist key.
+
+### What Soloist can't do
+
+With Soloist you can't open Spotify's own mixes such as Discover Weekly, edit playlist folders, start a Jam or reorder the queue. To switch back, open the profile menu and choose **Use the Spotify app instead**.
 
 ## Your data
 

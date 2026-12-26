@@ -23,20 +23,78 @@ Seluruhnya ditulis dengan Rust, tanpa mesin browser.
 
 Butuh Windows, internet, dan **Spotify Premium**. Halofy dibuat dan diuji di Windows 11.
 
-1. Unduh `Halofy.exe` dari [Releases](https://github.com/yanastaga/halofy/releases/latest), lalu taruh di folder tersendiri. Filenya belum bertanda tangan digital, jadi Windows bisa memberi peringatan saat pertama dibuka.
-2. Pilih cara memutar musiknya:
+### 1. Unduh aplikasinya
 
-**A. Dengan aplikasi Spotify.** Pasang aplikasi Spotify versi terbaru, login di sana, lalu buka Halofy. Spotify harus tetap berjalan di latar belakang.
+1. Unduh `Halofy.exe` dari [Releases](https://github.com/yanastaga/halofy/releases/latest).
+2. Taruh di folder tersendiri, misalnya folder `Halofy` di Documents. Setelannya disimpan di sebelah aplikasinya.
+3. Buka. Filenya belum bertanda tangan digital, jadi Windows bisa menampilkan peringatan biru saat pertama dibuka. Kalau kamu mengunduhnya dari halaman ini, pilih **More info**, lalu **Run anyway**.
 
-**B. Tanpa aplikasi Spotify berjalan.** Disiapkan sekali saja:
+### 2. Pilih cara memutar musik
 
-1. Klik tombol profil di Halofy, pilih **Play without the Spotify app**.
-2. Buat app di [dashboard Spotify](https://developer.spotify.com/dashboard) dengan alamat redirect `http://127.0.0.1:8989/login`. Centang **Web API** kalau ditanya.
-3. Tempel **Client ID** ke Halofy, lalu login. Client secret tidak dipakai.
-4. Ambil kunci pribadimu di [halaman Soloist](https://developer.spotify.com/dashboard/soloist), lalu tempel. Halofy mengunduh Soloist langsung dari Spotify.
-5. Putar lagu di aplikasi Spotify, buka daftar perangkat, pilih **Halofy**. Setelah itu aplikasi Spotify boleh ditutup.
+Halofy hanya memutar lewat pemutar buatan Spotify sendiri, jadi Premium selalu wajib.
 
-**Tidak ada di sini:** unduhan offline, equalizer, crossfade, aktivitas teman, dan video musik. Di cara B, mix buatan Spotify seperti Discover Weekly, folder playlist, Jam, dan pengurutan antrean juga tidak tersedia.
+| | A. Dengan aplikasi Spotify | B. Dengan Soloist |
+| --- | --- | --- |
+| **Persiapan** | Tidak ada | Beberapa menit, sekali saja |
+| **Aplikasi Spotify** | Harus tetap terbuka di latar belakang | Boleh ditutup setelah selesai |
+| **Cocok untuk** | Coba-coba dulu | Dipakai tiap hari |
+
+**Untuk A,** pasang aplikasi Spotify versi terbaru, login di sana, lalu buka Halofy. Selesai.
+
+**Untuk B,** ikuti tiga langkah di bawah. [Soloist](https://developer.spotify.com/personal/documentation/soloist) adalah pemutar latar belakang buatan Spotify, dan Halofy mengunduhnya langsung dari Spotify. Aplikasi Spotify di komputer dibutuhkan sekali saja, di langkah terakhir.
+
+### 3. Pasang Soloist
+
+Di Halofy, klik tombol profil di kanan atas, lalu pilih **Play without the Spotify app**. Jendela yang terbuka akan memandumu.
+
+**Langkah 1: sambungkan akun**
+
+<img src="docs/setup-1.webp" width="560" alt="Jendela pertama, dengan tombol Open dashboard, Copy address, dan kolom Client ID">
+
+1. Klik **Open dashboard**, login dengan akun Spotify kamu, lalu pilih **Create app**.
+2. Isi nama dan deskripsinya, bebas.
+3. Klik **Copy address** di Halofy, tempel di bagian **Redirect URIs**, lalu klik **Add**. Isinya harus persis `http://127.0.0.1:8989/login`.
+4. Centang **Web API** kalau ditanya, setujui syarat Spotify, lalu simpan.
+5. Salin **Client ID** dari halaman app itu, tempel ke Halofy, lalu klik **Log in**. Browser akan terbuka, pilih **Agree**. Client secret tidak pernah dipakai.
+
+**Langkah 2: tambahkan pemutarnya**
+
+<img src="docs/setup-2.webp" width="560" alt="Jendela kedua, dengan kolom kunci Soloist">
+
+1. Klik **Open page**, lalu buat kunci Soloist di halaman itu.
+2. Tempel ke Halofy, lalu klik **Install player**. Unduhannya sekitar 10 MB.
+
+Kunci ini pribadi, seperti kata sandi. Jangan dibagikan.
+
+**Langkah 3: pilih Halofy, sekali saja**
+
+<img src="docs/setup-3.webp" width="560" alt="Jendela ketiga, menunggu Halofy dipilih di Spotify">
+
+1. Buka aplikasi Spotify di komputer yang sama, dengan akun yang sama, lalu putar lagu apa saja.
+2. Klik ikon perangkat di kanan bawah, lalu pilih **Halofy**.
+3. Kalau Windows bertanya soal akses jaringan, pilih **Allow**.
+
+Setelah itu aplikasi Spotify boleh ditutup.
+
+### Kalau ada masalah
+
+| Yang muncul | Solusinya |
+| --- | --- |
+| Browser bilang alamat redirect tidak valid | Buka app kamu di dashboard, klik **Edit** di sebelah **App details**, dan pastikan alamatnya persis `http://127.0.0.1:8989/login`, pakai `http` dan tanpa garis miring di akhir. |
+| "A Client ID has 32 letters and numbers" | Salin ulang Client ID. Client secret bentuknya mirip, tapi tidak bisa dipakai. |
+| Halofy tidak ada di daftar perangkat Spotify | Biarkan jendela pemasangannya terbuka, pastikan akunnya sama, dan izinkan Halofy serta Soloist di firewall Windows. |
+| Login berhasil, tapi koleksinya kosong | Kalau Client ID-nya milik orang lain, dia harus mendaftarkanmu dulu. Lihat di bawah. |
+| "The player keeps stopping" | Buat kunci Soloist baru. Di Halofy, pilih **Log out** di menu profil, lalu ulangi pemasangannya dengan kunci baru itu. |
+
+Setiap versi Soloist berhenti berfungsi setelah 90 hari. Halofy mengunduh versi barunya sendiri sebelum itu.
+
+### Memasangkan untuk keluarga atau teman
+
+Mereka tidak perlu membuat app sendiri di dashboard. Buka app kamu, masuk ke **User Management**, lalu tambahkan nama dan email akun Spotify mereka (harus persis sama). Spotify membolehkan [paling banyak lima orang selain kamu](https://developer.spotify.com/personal/documentation/web-api/concepts/user-management). Setelah itu mereka bisa memakai Client ID kamu di langkah 1, tapi masing-masing tetap butuh Spotify Premium dan kunci Soloist sendiri.
+
+### Yang tidak tersedia
+
+Tidak ada unduhan offline, equalizer, crossfade, aktivitas teman, dan video musik. Dengan Soloist, mix buatan Spotify seperti Discover Weekly, folder playlist, Jam, dan pengurutan antrean juga tidak tersedia. Untuk kembali ke cara A, buka menu profil dan pilih **Use the Spotify app instead**.
 
 ## Data kamu
 
