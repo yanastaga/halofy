@@ -1,5 +1,5 @@
-// Merakit Halochord.exe: dikompilasi, ditempeli ikon dan versi, lalu ditaruh di folder utama.
-// Pemakaian: cargo run --example rakit   (Halochord harus sedang tertutup)
+// Merakit Halofy.exe: dikompilasi, ditempeli ikon dan versi, lalu ditaruh di folder utama.
+// Pemakaian: cargo run --example rakit   (Halofy harus sedang tertutup)
 use std::path::PathBuf;
 use std::process::Command;
 use windows::core::{Result, HSTRING, PCWSTR};
@@ -50,7 +50,7 @@ fn tempel(exe: &str, ikon: &[u8], v: &str) -> Result<()> {
             grup.extend(&e[..12]);
             grup.extend((i as u16 + 1).to_le_bytes())
         }
-        taruh(16, 1, 0x409, &versi("Halochord", v))?;
+        taruh(16, 1, 0x409, &versi("Halofy", v))?;
         taruh(14, 1, 0, &grup)?;
         EndUpdateResourceW(h, false)
     }
@@ -59,7 +59,7 @@ fn main() {
     let rumah = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     // Nama folder di laptop perakitnya tidak ikut tertulis di dalam program.
     let kargo = std::env::var_os("CARGO_HOME").map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("USERPROFILE")?).join(".cargo")));
-    let mut bendera = vec![format!("--remap-path-prefix={}=halochord", rumah.display())];
+    let mut bendera = vec![format!("--remap-path-prefix={}=halofy", rumah.display())];
     bendera.extend(kargo.map(|k| format!("--remap-path-prefix={}=cargo", k.display())));
     let ok = Command::new(env!("CARGO")).env("CARGO_ENCODED_RUSTFLAGS", bendera.join("\x1f")).args(["build", "--release"]).current_dir(&rumah).status().is_ok_and(|s| s.success());
     if !ok {
@@ -68,9 +68,9 @@ fn main() {
     // Berkas contoh ini ada di <target>/<profil>/examples.
     let target = std::env::current_exe().unwrap().ancestors().nth(3).unwrap().to_path_buf();
     let jadi = target.join("release").join("jadi.exe");
-    std::fs::copy(target.join("release").join("halochord.exe"), &jadi).unwrap();
+    std::fs::copy(target.join("release").join("halofy.exe"), &jadi).unwrap();
     tempel(&jadi.display().to_string(), &std::fs::read(rumah.join("ikon.ico")).unwrap(), env!("CARGO_PKG_VERSION")).unwrap();
-    let ke = std::env::args().nth(1).map_or(rumah.join("../Halochord.exe"), PathBuf::from);
+    let ke = std::env::args().nth(1).map_or(rumah.join("../Halofy.exe"), PathBuf::from);
     std::fs::copy(&jadi, &ke).unwrap();
-    println!("Halochord {} -> {}", env!("CARGO_PKG_VERSION"), ke.display())
+    println!("Halofy {} -> {}", env!("CARGO_PKG_VERSION"), ke.display())
 }

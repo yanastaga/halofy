@@ -1,4 +1,4 @@
-// Penyiapan Halochord tanpa aplikasi Spotify: login akun, pasang Soloist, lalu pilih Halochord sekali di Spotify.
+// Penyiapan Halofy tanpa aplikasi Spotify: login akun, pasang Soloist, lalu pilih Halofy sekali di Spotify.
 use crate::app::*;
 use crate::fitur::Bentuk;
 use crate::kanvas::*;
@@ -143,7 +143,7 @@ impl App {
             a.kabari("Back to the Spotify app")
         }));
         l.push(pilihan("Log out", |a| {
-            a.buka_dialog("Log out?", "", Bentuk::Tanya("Halochord forgets this account and your Soloist key, then goes back to the Spotify app.".into(), "Log out"), |a, _| {
+            a.buka_dialog("Log out?", "", Bentuk::Tanya("Halofy forgets this account and your Soloist key, then goes back to the Spotify app.".into(), "Log out"), |a, _| {
                 a.lupakan_akun(); // riwayatnya tidak ikut ke akun berikutnya
                 cari::lupakan_beranda();
                 a.ganti_mesin(false);
@@ -201,11 +201,11 @@ impl App {
         let Some(s) = self.siapnya().cloned() else { return };
         let isi = self.dialog.as_ref().is_some_and(|d| !d.isian.teks().trim().is_empty());
         let (judul, ket, tg) = match s.l {
-            Langkah::Akun => ("Play without the Spotify app", "Connect your account once and Halochord plays music on its own. You need Spotify Premium.", 432.0),
+            Langkah::Akun => ("Play without the Spotify app", "Connect your account once and Halofy plays music on its own. You need Spotify Premium.", 432.0),
             Langkah::Browser => ("Finish in your browser", "Log in to Spotify there, then choose Agree. This window moves on by itself.", 212.0),
-            Langkah::Kunci => ("Add the player", "Soloist is Spotify's own player. It runs quietly in the background, only while Halochord is open.", 382.0),
+            Langkah::Kunci => ("Add the player", "Soloist is Spotify's own player. It runs quietly in the background, only while Halofy is open.", 382.0),
             Langkah::Pasang => ("Installing the player...", "Downloading Soloist straight from Spotify, about 10 MB.", 212.0),
-            Langkah::Pilih => ("Pick Halochord in Spotify", "You only do this once, in the Spotify app on this computer with the same account.", 382.0),
+            Langkah::Pilih => ("Pick Halofy in Spotify", "You only do this once, in the Spotify app on this computer with the same account.", 382.0),
         };
         let penuh = kotak(0.0, 0.0, self.w, self.t);
         // Klik di luar tidak menutup, supaya langkahnya tidak hilang waktu bolak-balik ke browser.
@@ -245,7 +245,7 @@ impl App {
             }
             Langkah::Pilih => {
                 self.petunjuk(1, "Play any song in the Spotify app.", b(0), Some(("Open Spotify", Rc::new(|_: &mut App| drop(std::thread::spawn(hemat::tampilkan))))));
-                self.petunjuk(2, "Click the devices icon at the bottom right, then choose Halochord.", b(1), None);
+                self.petunjuk(2, "Click the devices icon at the bottom right, then choose Halofy.", b(1), None);
                 self.petunjuk(3, "If Windows asks about network access, choose Allow.", b(2), None);
                 catatan = if soloist::keadaan().tahu { "Waiting for Spotify..." } else { "Starting the player..." }
             }

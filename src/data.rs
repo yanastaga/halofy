@@ -68,7 +68,7 @@ pub fn kunci<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Folder tempat Halochord.exe berada; file .lrc sendiri bisa ditaruh di sini.
+/// Folder tempat Halofy.exe berada; file .lrc sendiri bisa ditaruh di sini.
 pub fn folder() -> PathBuf {
     std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_default()
 }
@@ -155,7 +155,7 @@ impl<V: Clone> Simpanan<V> {
 pub fn agen() -> &'static ureq::Agent {
     static A: OnceLock<ureq::Agent> = OnceLock::new();
     A.get_or_init(|| {
-        let mut b = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(8)).max_idle_connections_per_host(6).user_agent("halochord v4 (personal desktop music visualizer)");
+        let mut b = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(8)).max_idle_connections_per_host(6).user_agent("halofy v4 (personal desktop music visualizer)");
         match native_tls::TlsConnector::new() {
             Ok(t) => b = b.tls_connector(Arc::new(t)),
             Err(e) => catat(format!("TLS: {e}")),

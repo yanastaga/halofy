@@ -1,4 +1,4 @@
-// Mendaftarkan Halochord ke Windows (menu Start dan daftar aplikasi terpasang), dan mencabutnya lagi.
+// Mendaftarkan Halofy ke Windows (menu Start dan daftar aplikasi terpasang), dan mencabutnya lagi.
 use crate::data::{catat, folder};
 use crate::jendela::{pesan, tutup_yang_terbuka, NAMA};
 use std::os::windows::process::CommandExt;
@@ -9,14 +9,14 @@ use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFre
 use windows::Win32::System::Registry::*;
 use windows::Win32::UI::Shell::{FOLDERID_Programs, IShellLinkW, SHGetKnownFolderPath, ShellLink, KF_FLAG_DEFAULT};
 
-const DAFTAR: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Halochord");
+const DAFTAR: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Halofy");
 
 fn pintasan() -> Result<PathBuf> {
     unsafe {
         let p = SHGetKnownFolderPath(&FOLDERID_Programs, KF_FLAG_DEFAULT, None)?;
         let s = p.to_string();
         CoTaskMemFree(Some(p.0 as *const _));
-        Ok(PathBuf::from(s?).join("Halochord.lnk"))
+        Ok(PathBuf::from(s?).join("Halofy.lnk"))
     }
 }
 fn daftarkan() -> Result<()> {
@@ -50,12 +50,21 @@ fn daftarkan() -> Result<()> {
         RegCloseKey(k).ok()
     }
 }
+/// Sampai versi 4.4.1 namanya Halochord. Daftarnya di Windows dan nyala otomatisnya dipindah ke nama baru; aplikasinya sendiri tidak disentuh.
+fn pindah_nama() {
+    if let Ok(p) = pintasan() {
+        let _ = std::fs::remove_file(p.with_file_name("Halochord.lnk"));
+    }
+    let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Halochord")) };
+    crate::luar::warisi_otomatis()
+}
 pub fn pasang() {
+    pindah_nama();
     match daftarkan() {
         Ok(()) => catat(format!("terpasang {}", env!("CARGO_PKG_VERSION"))),
         Err(e) => {
             catat(format!("pasang: {e}"));
-            pesan("Halochord couldn't be added to the Start menu.")
+            pesan("Halofy couldn't be added to the Start menu.")
         }
     }
 }
@@ -68,7 +77,7 @@ pub fn copot() {
     let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, DAFTAR) };
     crate::luar::atur_otomatis(0);
     let _ = std::fs::remove_dir_all(folder().join("sistem"));
-    pesan("Halochord has been uninstalled.");
+    pesan("Halofy has been uninstalled.");
     // Program yang sedang jalan tidak bisa menghapus dirinya sendiri, jadi dihapus sesaat setelah selesai.
     if let Ok(e) = std::env::current_exe() {
         let _ = Command::new("cmd").raw_arg(format!("/c ping -n 3 127.0.0.1 >nul & del /q \"{}\"", e.display())).creation_flags(0x0800_0000).spawn();

@@ -1,5 +1,5 @@
 // Tombol play, next, dan previous di keyboard atau headset, juga kotak lagu di layar kunci Windows.
-// Aplikasi Spotify mengurusnya sendiri; Soloist tidak, jadi waktu memakai Soloist Halochord yang mendaftar.
+// Aplikasi Spotify mengurusnya sendiri; Soloist tidak, jadi waktu memakai Soloist Halofy yang mendaftar.
 use crate::data::{catat, kunci, Data};
 use crate::pusat::Pusat;
 use crate::{jendela, soloist};

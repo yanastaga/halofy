@@ -1,4 +1,4 @@
-// Jendela utama Halochord: garis judul buatan sendiri, layar penuh, putaran gambar, dan urusan proses Spotify di latar belakang.
+// Jendela utama Halofy: garis judul buatan sendiri, layar penuh, putaran gambar, dan urusan proses Spotify di latar belakang.
 use crate::app::App;
 use crate::data::{catat, simpan, sistem};
 use crate::kanvas::Kanvas;
@@ -29,8 +29,8 @@ use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, SHAppBarMessage, ABM_GETSTATE, ABS_AUTOHIDE, APPBARDATA, SIGDN_FILESYSPATH};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-pub const NAMA: &str = "Halochord";
-const KELAS: PCWSTR = if cfg!(feature = "uji") { w!("HalochordUji") } else { w!("HalochordUtama") };
+pub const NAMA: &str = "Halofy";
+const KELAS: PCWSTR = if cfg!(feature = "uji") { w!("HalofyUji") } else { w!("HalofyUtama") };
 const TAMPIL: u32 = WM_APP + 1;
 const WARNA: u32 = WM_APP + 2;
 const BANGUN: u32 = WM_APP + 3;
@@ -39,7 +39,7 @@ const PENUH: u32 = WM_APP + 5;
 const KELUAR: u32 = WM_APP + 7;
 /// Baru menyala bersama Windows: tetap di tray sampai dipanggil.
 pub static DI_TRAY: AtomicBool = AtomicBool::new(false);
-/// Tautan yang diminta waktu Halochord belum terbuka.
+/// Tautan yang diminta waktu Halofy belum terbuka.
 pub static AWAL: OnceLock<String> = OnceLock::new();
 static UTAMA: AtomicIsize = AtomicIsize::new(0);
 /// Sudah ada pesan bangun yang belum dibaca, jadi tidak perlu dikirim lagi.
@@ -68,7 +68,7 @@ pub fn di_depan() -> bool {
 pub fn ada() -> bool {
     utama().is_some()
 }
-/// Jendela Halochord yang sedang terbuka, milik proses mana pun.
+/// Jendela Halofy yang sedang terbuka, milik proses mana pun.
 pub fn cari_jendela() -> Option<HWND> {
     unsafe { FindWindowW(KELAS, None) }.ok()
 }
@@ -117,7 +117,7 @@ pub fn siapkan() {
 pub fn pesan(t: &str) {
     unsafe { MessageBoxW(None, &HSTRING::from(t), &HSTRING::from(NAMA), MB_OK | MB_ICONINFORMATION) };
 }
-/// Benar kalau belum ada Halochord lain. Kalau sudah ada, yang itu dimunculkan.
+/// Benar kalau belum ada Halofy lain. Kalau sudah ada, yang itu dimunculkan.
 pub fn sendirian(diam: bool) -> bool {
     unsafe {
         // Kuncinya sengaja tidak pernah dilepas selama program jalan.
@@ -139,12 +139,12 @@ pub fn sendirian(diam: bool) -> bool {
         false
     }
 }
-/// Tutup Halochord yang sedang terbuka secara baik-baik, paling lama 5 detik.
+/// Tutup Halofy yang sedang terbuka secara baik-baik, paling lama 5 detik.
 pub fn tutup_yang_terbuka() {
     unsafe {
         for i in 0..50 {
             let Ok(h) = FindWindowW(KELAS, None) else { return };
-            // WM_CLOSE cuma menyembunyikan kalau Halochord disetel tinggal di tray; versi lama tidak kenal KELUAR.
+            // WM_CLOSE cuma menyembunyikan kalau Halofy disetel tinggal di tray; versi lama tidak kenal KELUAR.
             if i == 0 || i == 10 {
                 let _ = PostMessageW(h, if i == 0 { KELUAR } else { WM_CLOSE }, WPARAM(0), LPARAM(0));
             }
@@ -237,7 +237,7 @@ fn layar_penuh(h: HWND, nyala: bool) {
     ukur(h)
 }
 
-/// Ukuran dan letak jendela terakhir, dipakai lagi waktu Halochord dibuka berikutnya.
+/// Ukuran dan letak jendela terakhir, dipakai lagi waktu Halofy dibuka berikutnya.
 fn letak() -> PathBuf {
     sistem().join("letak.txt")
 }
@@ -448,7 +448,7 @@ fn sembunyikan(h: HWND) {
     let _ = unsafe { ShowWindow(h, SW_HIDE) };
     BERIKUT.set(None)
 }
-/// Perintah dari `Halochord.exe next` dan sejenisnya. 1 = berhasil, 2 = ditolak dengan alasan.
+/// Perintah dari `Halofy.exe next` dan sejenisnya. 1 = berhasil, 2 = ditolak dengan alasan.
 unsafe fn dari_terminal(h: HWND, c: *const COPYDATASTRUCT) -> isize {
     if c.is_null() || (*c).dwData != luar::TANDA || (*c).lpData.is_null() || (*c).cbData > 4000 {
         return 0;

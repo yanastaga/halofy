@@ -2175,7 +2175,7 @@ impl App {
             }
             return;
         }
-        let mut l = vec![profil("View profile in Spotify", ""), profil("Switch account", "Log out in Spotify and sign in with the other account. Halochord will follow.")];
+        let mut l = vec![profil("View profile in Spotify", ""), profil("Switch account", "Log out in Spotify and sign in with the other account. Halofy will follow.")];
         l.extend(self.menu_spotify());
         l.push(pilihan("Settings", |a| a.buka_setelan()));
         l.push(pilihan("Play without the Spotify app", |a| a.siap_buka()));

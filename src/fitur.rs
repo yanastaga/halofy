@@ -28,7 +28,7 @@ pub enum Bentuk {
     /// Sebagian sudah ada di playlist: penjelasannya, tombol utama, dan tombol keduanya.
     Ada(String, &'static str, Option<(&'static str, Aksi)>),
     Rincian(Box<Rincian>),
-    /// Langkah-langkah menyiapkan Halochord tanpa aplikasi Spotify.
+    /// Langkah-langkah menyiapkan Halofy tanpa aplikasi Spotify.
     Siap(crate::siap::Siap),
     /// Daftar tombol keyboard.
     Tombol,

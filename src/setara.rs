@@ -202,7 +202,7 @@ impl App {
             }))))
         }
         let mulai = vec![
-            setel("Open Halochord when Windows starts", "In the tray, it stays out of sight until you click its icon.", Kendali::Pilihan(self.st.otomatis, &["Off", "Window", "In the tray"], Rc::new(|a: &mut App, i| {
+            setel("Open Halofy when Windows starts", "In the tray, it stays out of sight until you click its icon.", Kendali::Pilihan(self.st.otomatis, &["Off", "Window", "In the tray"], Rc::new(|a: &mut App, i| {
                 if !luar::atur_otomatis(i) {
                     return a.kabari("Windows didn't allow this change");
                 }
@@ -211,7 +211,7 @@ impl App {
                     a.atur_baki(true)
                 }
             }))),
-            setel("Keep running in the tray", "Closing the window hides Halochord instead of quitting. Quit with Ctrl + Q.", Kendali::Geser(self.ya("baki"), Rc::new(|a: &mut App, y| {
+            setel("Keep running in the tray", "Closing the window hides Halofy instead of quitting. Quit with Ctrl + Q.", Kendali::Geser(self.ya("baki"), Rc::new(|a: &mut App, y| {
                 a.atur_baki(y);
                 if !y && a.st.otomatis == 2 && luar::atur_otomatis(1) {
                     a.st.otomatis = 1 // tanpa ikon di tray, jendelanya harus terlihat
@@ -248,7 +248,7 @@ impl App {
         ];
         let tentang = vec![
             setel("Keyboard shortcuts", "", tombol("View", |a| a.bantuan())),
-            setel(&format!("Halochord {}", env!("CARGO_PKG_VERSION")), if soloist::nyala() { "Music plays through Spotify's Soloist player." } else { "Music plays through the Spotify app on this computer." }, Kendali::Kosong),
+            setel(&format!("Halofy {}", env!("CARGO_PKG_VERSION")), if soloist::nyala() { "Music plays through Spotify's Soloist player." } else { "Music plays through the Spotify app on this computer." }, Kendali::Kosong),
         ];
         vec![("Appearance", rupa), ("Playback", main), ("Startup", mulai), ("Shown on Home", rak), ("Storage", simpan), ("Help", tentang)]
     }

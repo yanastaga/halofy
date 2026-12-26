@@ -1,4 +1,4 @@
-// Menggambar semua yang terlihat di jendela Halochord, sekaligus mencatat bagian mana yang bisa ditekan.
+// Menggambar semua yang terlihat di jendela Halofy, sekaligus mencatat bagian mana yang bisa ditekan.
 use crate::app::*;
 use crate::fitur::Bentuk;
 use crate::gambar;
@@ -343,7 +343,7 @@ impl App {
         let q = kotak(JARAK, ATAS, self.w - JARAK * 2.0, self.t - ATAS - JARAK);
         self.k.kaca(q, 22.0);
         self.k.tulis("You're offline", gaya(40.0, 800).tengah(), q.x, q.y + q.h * 0.38, q.w, putih(1.0));
-        self.k.tulis("Connect to the internet and Halochord will pick up where it left off.", gaya(16.5, 500).tengah(), q.x, q.y + q.h * 0.38 + 62.0, q.w, redup());
+        self.k.tulis("Connect to the internet and Halofy will pick up where it left off.", gaya(16.5, 500).tengah(), q.x, q.y + q.h * 0.38 + 62.0, q.w, redup());
     }
     fn layar_rumah(&mut self, _r: f32) {
         self.garis_atas();
@@ -376,7 +376,7 @@ impl App {
         let luas = self.w > 900.0;
         let mut x = 60.0;
         if luas {
-            x += self.k.tulis("Halochord", gaya(17.0, 800), 60.0, c - 11.0, 140.0, putih(1.0)).0 + 12.0
+            x += self.k.tulis("Halofy", gaya(17.0, 800), 60.0, c - 11.0, 140.0, putih(1.0)).0 + 12.0
         }
         let (m, j) = (self.di > 0, self.di + 1 < self.hal.len());
         self.tombol_ikon(ikon::MUNDUR, x + 19.0, c, 19.0, 21.0, putih(if m { 1.0 } else { 0.3 }), "Go back", |a| {

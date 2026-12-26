@@ -1,4 +1,4 @@
-// Dynamic Island: pil hitam kecil di tengah atas layar, muncul saat Halochord sedang tidak di depan dan ada lagu.
+// Dynamic Island: pil hitam kecil di tengah atas layar, muncul saat Halofy sedang tidak di depan dan ada lagu.
 // Digambar langsung (tanpa mesin browser) supaya ringan. Bagian transparannya tembus klik.
 use crate::data::{catat, kini, kunci, Data};
 use crate::pusat::Pusat;
@@ -534,9 +534,9 @@ fn jalan(p: Arc<Pusat>) -> Result<()> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let i = HINSTANCE(GetModuleHandleW(None)?.0);
-        let k = WNDCLASSEXW { cbSize: size_of::<WNDCLASSEXW>() as u32, lpfnWndProc: Some(proses), hInstance: i, hCursor: LoadCursorW(None, IDC_HAND)?, lpszClassName: w!("HalochordPulau"), ..Default::default() };
+        let k = WNDCLASSEXW { cbSize: size_of::<WNDCLASSEXW>() as u32, lpfnWndProc: Some(proses), hInstance: i, hCursor: LoadCursorW(None, IDC_HAND)?, lpszClassName: w!("HalofyPulau"), ..Default::default() };
         RegisterClassExW(&k);
-        let h = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("HalochordPulau"), &HSTRING::from("Halochord island"), WS_POPUP, 0, 0, 10, 10, None, None, i, None)?;
+        let h = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("HalofyPulau"), &HSTRING::from("Halofy island"), WS_POPUP, 0, 0, 10, 10, None, None, i, None)?;
         let s = Pulau::baru(p, h)?;
         let saya = SAYA.with(|x| x.clone());
         *saya.borrow_mut() = Some(s);
@@ -560,12 +560,12 @@ pub fn mulai(p: Arc<Pusat>) {
             let mulai = Instant::now();
             if let Err(e) = jalan(p.clone()) {
                 if jendela::utama().is_none() {
-                    return; // Halochord memang sedang ditutup
+                    return; // Halofy memang sedang ditutup
                 }
                 catat(format!("island berhenti: {e}"));
                 suara::aktif(false)
             }
-            // Yang dihitung cuma gagal beruntun, bukan jumlahnya selama Halochord terbuka.
+            // Yang dihitung cuma gagal beruntun, bukan jumlahnya selama Halofy terbuka.
             kali = if mulai.elapsed().as_secs() > 60 { 1 } else { kali + 1 };
             // Jendela lama yang masih ada ditutup dulu, supaya tidak ada dua island.
             if let Some(s) = SAYA.with(|x| x.borrow_mut().take()) {

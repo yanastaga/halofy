@@ -1,9 +1,9 @@
 [package]
-name = "halochord"
-version = "4.4.1"
+name = "halofy"
+version = "4.5.0"
 description = "A glass music player for Spotify Premium on Windows, in pure Rust"
 license = "MIT"
-repository = "https://github.com/yanastaga/halochord"
+repository = "https://github.com/yanastaga/halofy"
 readme = "README.md"
 publish = false
 edition = "2021"

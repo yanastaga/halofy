@@ -54,16 +54,33 @@ pub fn otomatis() -> usize {
     #[cfg(feature = "uji")]
     return TIRUAN.load(Ordering::Relaxed) as usize;
     #[cfg(not(feature = "uji"))]
+    baca_otomatis(w!("Halofy"))
+}
+#[cfg(not(feature = "uji"))]
+fn baca_otomatis(nama: PCWSTR) -> usize {
     unsafe {
         let (mut b, mut n) = ([0u16; 600], 1200u32);
-        if RegGetValueW(HKEY_CURRENT_USER, MULAI, w!("Halochord"), RRF_RT_REG_SZ, None, Some(b.as_mut_ptr() as *mut _), Some(&mut n)).is_err() {
+        if RegGetValueW(HKEY_CURRENT_USER, MULAI, nama, RRF_RT_REG_SZ, None, Some(b.as_mut_ptr() as *mut _), Some(&mut n)).is_err() {
             return 0;
         }
         let (mut s, mut m) = ([0u8; 32], 32u32);
-        if RegGetValueW(HKEY_CURRENT_USER, SETUJU, w!("Halochord"), RRF_RT_REG_BINARY, None, Some(s.as_mut_ptr() as *mut _), Some(&mut m)).is_ok() && s[0] & 1 == 1 {
+        if RegGetValueW(HKEY_CURRENT_USER, SETUJU, nama, RRF_RT_REG_BINARY, None, Some(s.as_mut_ptr() as *mut _), Some(&mut m)).is_ok() && s[0] & 1 == 1 {
             return 0;
         }
         1 + String::from_utf16_lossy(&b).contains("--di-tray") as usize
+    }
+}
+/// Kalau dulu menyala otomatis dengan nama lama, sekarang juga.
+pub fn warisi_otomatis() {
+    #[cfg(not(feature = "uji"))]
+    unsafe {
+        let lama = w!("Halochord");
+        let i = baca_otomatis(lama);
+        if i > 0 && otomatis() == 0 && !atur_otomatis(i) {
+            return;
+        }
+        let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, MULAI, lama);
+        let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, SETUJU, lama);
     }
 }
 pub fn atur_otomatis(i: usize) -> bool {
@@ -77,13 +94,13 @@ pub fn atur_otomatis(i: usize) -> bool {
     #[cfg(not(feature = "uji"))]
     unsafe {
         if i == 0 {
-            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, MULAI, w!("Halochord"));
+            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, MULAI, w!("Halofy"));
             return otomatis() == 0;
         }
         let Ok(e) = std::env::current_exe() else { return false };
         let b: Vec<u16> = format!("\"{}\"{}", e.display(), if i == 2 { " --di-tray" } else { "" }).encode_utf16().chain([0]).collect();
-        let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, SETUJU, w!("Halochord"));
-        RegSetKeyValueW(HKEY_CURRENT_USER, MULAI, w!("Halochord"), REG_SZ.0, Some(b.as_ptr() as *const _), b.len() as u32 * 2).is_ok()
+        let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, SETUJU, w!("Halofy"));
+        RegSetKeyValueW(HKEY_CURRENT_USER, MULAI, w!("Halofy"), REG_SZ.0, Some(b.as_ptr() as *const _), b.len() as u32 * 2).is_ok()
     }
 }
 
@@ -194,7 +211,7 @@ pub fn ada_baki() -> bool {
 pub fn menu_baki(h: HWND, main: bool, terlihat: bool) -> i32 {
     unsafe {
         let Ok(m) = CreatePopupMenu() else { return 0 };
-        for (i, n) in [(1, if terlihat { "Hide Halochord" } else { "Show Halochord" }), (0, ""), (2, if main { "Pause" } else { "Play" }), (3, "Next"), (4, "Previous"), (0, ""), (5, "Quit")] {
+        for (i, n) in [(1, if terlihat { "Hide Halofy" } else { "Show Halofy" }), (0, ""), (2, if main { "Pause" } else { "Play" }), (3, "Next"), (4, "Previous"), (0, ""), (5, "Quit")] {
             let _ = AppendMenuW(m, if i == 0 { MF_SEPARATOR } else { MF_STRING }, i, &HSTRING::from(n));
         }
         let mut p = POINT::default();
@@ -221,14 +238,14 @@ pub const TANDA: usize = 0x4841_4c4f;
 pub fn berkas_jawab() -> PathBuf {
     sistem().join("jawab.txt")
 }
-const BANTUAN: &str = "Halochord is controlled with:
+const BANTUAN: &str = "Halofy is controlled with:
   play-pause, play, pause, next, previous
   seek <seconds>, seek -- -15, seek-to <seconds>
   volume <0-100>, volume-up [n], volume-down [n], mute
   shuffle [on|off], repeat [off|context|track], like
   play-uri <link>, play-search [--kind artist|album|playlist] <words>
   now-playing [--raw], show, or a Spotify link to open it";
-/// `Halochord.exe next` dan sejenisnya: diteruskan ke Halochord yang sedang terbuka. None = bukan perintah, buka seperti biasa.
+/// `Halofy.exe next` dan sejenisnya: diteruskan ke Halofy yang sedang terbuka. None = bukan perintah, buka seperti biasa.
 pub fn perintah(a: &[String]) -> Option<i32> {
     let satu = a.first()?;
     let tautan = crate::setara::tautan(satu);
@@ -249,7 +266,7 @@ pub fn perintah(a: &[String]) -> Option<i32> {
         return Some(0);
     }
     let Some(h) = h else {
-        tulis("Halochord isn't running.");
+        tulis("Halofy isn't running.");
         return Some(1);
     };
     let _ = std::fs::remove_file(berkas_jawab());
@@ -265,7 +282,7 @@ pub fn perintah(a: &[String]) -> Option<i32> {
         let _ = std::fs::remove_file(berkas_jawab());
     }
     if r != 1 && r != 2 {
-        tulis("Halochord didn't answer.")
+        tulis("Halofy didn't answer.")
     }
     Some(if r == 1 { 0 } else { 1 })
 }

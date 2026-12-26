@@ -1,4 +1,4 @@
-// Halochord: tampilan lain untuk Spotify. Lagunya tetap diputar aplikasi Spotify di latar belakang.
+// Halofy: tampilan lain untuk Spotify. Lagunya tetap diputar aplikasi Spotify di latar belakang.
 #![cfg_attr(not(feature = "uji"), windows_subsystem = "windows")]
 mod app;
 mod cari;
@@ -47,7 +47,7 @@ fn main() {
     if let Some(u) = a.first().and_then(|t| setara::tautan(t)) {
         let _ = jendela::AWAL.set(u);
     }
-    // Halochord sudah terbuka: cukup dimunculkan.
+    // Halofy sudah terbuka: cukup dimunculkan.
     if !jendela::sendirian(a.first().is_some_and(|x| x == "--di-tray")) {
         return;
     }
@@ -71,7 +71,7 @@ fn main() {
     }
     if let Err(e) = jendela::jalankan(p) {
         data::catat(format!("jendela: {e}"));
-        jendela::pesan("Halochord couldn't open its window. Try again, or restart your laptop first.")
+        jendela::pesan("Halofy couldn't open its window. Try again, or restart your laptop first.")
     }
     if !cfg!(feature = "uji") {
         hemat::kembalikan()

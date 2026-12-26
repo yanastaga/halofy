@@ -16,11 +16,11 @@ jobs:
       - name: Test
         run: cargo test --locked
       - name: Build
-        run: cargo run --locked --example rakit -- Halochord.exe
+        run: cargo run --locked --example rakit -- Halofy.exe
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $h = (Get-FileHash Halochord.exe -Algorithm SHA256).Hash.ToLower()
-          "$h  Halochord.exe" | Out-File -Encoding ascii Halochord.exe.sha256
-          gh release create $env:GITHUB_REF_NAME Halochord.exe Halochord.exe.sha256 --title "Halochord $env:GITHUB_REF_NAME" --notes "Download **Halochord.exe**, put it in its own folder and open it. Setup steps are in the README. Needs Windows and Spotify Premium."
+          $h = (Get-FileHash Halofy.exe -Algorithm SHA256).Hash.ToLower()
+          "$h  Halofy.exe" | Out-File -Encoding ascii Halofy.exe.sha256
+          gh release create $env:GITHUB_REF_NAME Halofy.exe Halofy.exe.sha256 --title "Halofy $env:GITHUB_REF_NAME" --notes "Download **Halofy.exe**, put it in its own folder and open it. Setup steps are in the README. Needs Windows and Spotify Premium."

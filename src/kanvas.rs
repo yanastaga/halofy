@@ -607,7 +607,7 @@ fn svg(p: &ID2D1Factory, d: &str) -> Result<ID2D1PathGeometry> {
 }
 
 // ---------- huruf ----------
-/// Huruf Plus Jakarta Sans diunduh dari Google Fonts tiap Halochord dibuka dan cuma disimpan di memori.
+/// Huruf Plus Jakarta Sans diunduh dari Google Fonts tiap Halofy dibuka dan cuma disimpan di memori.
 pub fn unduh_huruf() -> Vec<Vec<u8>> {
     let ambil = |u: &str| -> std::result::Result<Vec<u8>, String> {
         let mut b = vec![];

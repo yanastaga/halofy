@@ -199,8 +199,8 @@ pub fn sah_klien(k: &str) -> bool {
     k.len() == 32 && k.bytes().all(|c| c.is_ascii_hexdigit())
 }
 fn halaman(ok: bool) -> String {
-    let (j, k) = if ok { ("You're logged in", "Go back to Halochord to finish setting up. You can close this tab.") } else { ("Login didn't finish", "Go back to Halochord and try again.") };
-    let isi = format!("<!doctype html><meta charset=utf-8><title>Halochord</title><body style=\"margin:0;height:100vh;display:grid;place-items:center;background:#120c18;color:#fff;font:16px system-ui;text-align:center\"><div><h1 style=\"font-size:30px;margin:0 0 10px\">{j}</h1><p style=\"margin:0;opacity:.75\">{k}</p></div>");
+    let (j, k) = if ok { ("You're logged in", "Go back to Halofy to finish setting up. You can close this tab.") } else { ("Login didn't finish", "Go back to Halofy and try again.") };
+    let isi = format!("<!doctype html><meta charset=utf-8><title>Halofy</title><body style=\"margin:0;height:100vh;display:grid;place-items:center;background:#120c18;color:#fff;font:16px system-ui;text-align:center\"><div><h1 style=\"font-size:30px;margin:0 0 10px\">{j}</h1><p style=\"margin:0;opacity:.75\">{k}</p></div>");
     format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{isi}", isi.len())
 }
 /// Isi alamat balik: (kode, state, salah).
@@ -216,7 +216,7 @@ pub fn masuk(klien: &str) -> Result<(), String> {
     }
     let no = NOMOR.fetch_add(1, Relaxed) + 1;
     // Spotify membolehkan nomor pintu lain selama alamatnya 127.0.0.1 dan ujungnya sama.
-    let l = TcpListener::bind("127.0.0.1:8989").or_else(|_| TcpListener::bind("127.0.0.1:0")).map_err(|_| "Halochord couldn't wait for Spotify's answer. Restart your laptop and try again.".to_string())?;
+    let l = TcpListener::bind("127.0.0.1:8989").or_else(|_| TcpListener::bind("127.0.0.1:0")).map_err(|_| "Halofy couldn't wait for Spotify's answer. Restart your laptop and try again.".to_string())?;
     let _ = l.set_nonblocking(true);
     let balik = format!("http://127.0.0.1:{}/login", l.local_addr().map_or(8989, |a| a.port()));
     let (rahasia, state) = (base64(&acak(48), true), base64(&acak(18), true));

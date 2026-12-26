@@ -62,7 +62,7 @@ fn tulis(f: &Path) -> std::io::Result<()> {
         return Ok(());
     }
     // Ditulis ke berkas sementara dulu, jadi setelan aslinya tidak pernah setengah jadi.
-    let s = f.with_extension("halochord");
+    let s = f.with_extension("halofy");
     std::fs::write(&s, n)?;
     std::fs::rename(&s, f).inspect_err(|_| drop(std::fs::remove_file(&s)))
 }
@@ -130,7 +130,7 @@ pub fn tampilkan() {
         None => jendela::buka_spotify(&[]),
     }
 }
-/// Halochord ditutup: tombol Spotify dikembalikan ke taskbar supaya tetap bisa dibuka.
+/// Halofy ditutup: tombol Spotify dikembalikan ke taskbar supaya tetap bisa dibuka.
 pub fn kembalikan() {
     if let Some(h) = tersembunyi() {
         let _ = unsafe { ShowWindow(h, SW_SHOWMINNOACTIVE) };

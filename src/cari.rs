@@ -166,7 +166,7 @@ fn butiran(v: &Value) -> Vec<Value> {
     daftar(v).iter().filter_map(butir).collect()
 }
 
-/// Akun yang sedang masuk di Spotify. Diperiksa ulang tiap menit, jadi Halochord ikut kalau akunnya diganti di Spotify.
+/// Akun yang sedang masuk di Spotify. Diperiksa ulang tiap menit, jadi Halofy ikut kalau akunnya diganti di Spotify.
 #[derive(Clone, Default)]
 struct Akun {
     id: String,

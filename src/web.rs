@@ -1,4 +1,4 @@
-// Data Spotify langsung dari akun lewat Web API resmi, dipakai kalau Halochord jalan tanpa aplikasi Spotify.
+// Data Spotify langsung dari akun lewat Web API resmi, dipakai kalau Halofy jalan tanpa aplikasi Spotify.
 // Bentuk jawabannya disamakan dengan spotify_cli, jadi halaman-halaman lain tidak perlu tahu datanya dari mana.
 use crate::data::{agen, catat, kunci, sandi};
 use crate::pusat::Pusat;
@@ -81,7 +81,7 @@ fn kirim(cara: &str, jalur: &str, isi: Isi) -> Result<Value, (u16, String)> {
                         403 if a == "PREMIUM_REQUIRED" || m.to_lowercase().contains("premium") => "Playing music here needs Spotify Premium.",
                         403 if m.to_lowercase().contains("scope") => masuk::ULANG,
                         403 => "Spotify didn't allow that. Check that this account was added to your app in the Spotify dashboard.",
-                        404 if jalur.starts_with("me/player") => "Halochord isn't connected to Spotify yet. Choose Set up player in your profile menu.",
+                        404 if jalur.starts_with("me/player") => "Halofy isn't connected to Spotify yet. Choose Set up player in your profile menu.",
                         404 => "Spotify couldn't find that.",
                         _ => "Spotify didn't accept that. Try again.",
                     }
@@ -440,7 +440,7 @@ fn alat() -> Result<Value, String> {
         .collect();
     Ok(json!({ "devices": l }))
 }
-/// Nomor alat Halochord di akun ini. Kosong kalau Soloist belum masuk dengan akun yang sama.
+/// Nomor alat Halofy di akun ini. Kosong kalau Soloist belum masuk dengan akun yang sama.
 pub fn cari_alat() -> Result<Option<String>, String> {
     let v = ambil("me/player/devices")?;
     Ok(daftar(&v["devices"]).iter().find(|d| t(d, "name") == soloist::ALAT).map(|d| t(d, "id").to_string()).filter(|x| !x.is_empty()))

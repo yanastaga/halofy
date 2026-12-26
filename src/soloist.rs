@@ -1,5 +1,5 @@
 // Soloist: pemutar resmi Spotify tanpa tampilan, jadi lagu bisa jalan tanpa aplikasi Spotify dan tanpa mesin web.
-// Programnya diunduh langsung dari Spotify, dinyalakan dan dimatikan bersama Halochord, dan disuruh lewat WebSocket di laptop ini saja.
+// Programnya diunduh langsung dari Spotify, dinyalakan dan dimatikan bersama Halofy, dan disuruh lewat WebSocket di laptop ini saja.
 use crate::data::{agen, catat, kini as jam_kini, kunci, sistem, Data};
 use crate::pusat::Pusat;
 use crate::{jendela, masuk, spotify, web};
@@ -21,7 +21,7 @@ use windows::Win32::Security::WinTrust::*;
 use windows::Win32::System::JobObjects::*;
 
 /// Nama yang muncul di daftar perangkat Spotify.
-pub const ALAT: &str = "Halochord";
+pub const ALAT: &str = "Halofy";
 const SUMBER: &str = "https://soloist-builds.spotifycdn.com/soloist_release_windows_x86_64.zip";
 const TANPA_JENDELA: u32 = 0x0800_0000;
 /// Soloist berhenti jalan 90 hari sesudah dibuat; diganti jauh sebelum itu.
@@ -32,7 +32,7 @@ const GANTI: i64 = 60;
 pub struct Keadaan {
     /// Soloist sudah tersambung ke akun.
     pub masuk: bool,
-    /// Halochord yang sedang dipakai memutar, bukan HP atau alat lain.
+    /// Halofy yang sedang dipakai memutar, bukan HP atau alat lain.
     pub aktif: bool,
     pub main: bool,
     pub uri: String,
@@ -65,7 +65,7 @@ static PINTU: AtomicU32 = AtomicU32::new(0);
 static BANGUN: Mutex<Option<Sender<String>>> = Mutex::new(None);
 static NOMOR: Mutex<Option<String>> = Mutex::new(None);
 
-/// Benar kalau Halochord memutar lagu sendiri, tanpa aplikasi Spotify.
+/// Benar kalau Halofy memutar lagu sendiri, tanpa aplikasi Spotify.
 pub fn nyala() -> bool {
     NYALA.load(Relaxed)
 }
@@ -221,7 +221,7 @@ fn pasang_dari(b: &[u8]) -> Result<(), String> {
     }
     r
 }
-/// Kunci pribadi dari halaman Soloist. Disimpan oleh Soloist sendiri; Halochord tidak mencatatnya.
+/// Kunci pribadi dari halaman Soloist. Disimpan oleh Soloist sendiri; Halofy tidak mencatatnya.
 pub fn simpan_kunci(k: &str) -> Result<(), String> {
     if k.is_empty() || k.len() > 4096 || !k.bytes().all(|c| c.is_ascii_graphic()) {
         return Err("That key has characters that don't belong. Copy it again from Spotify's page.".into());
@@ -255,7 +255,7 @@ pub fn keluar() {
 }
 
 // ---------- menjalankan ----------
-/// Wadah proses: kalau Halochord tertutup dengan cara apa pun, Soloist ikut berhenti.
+/// Wadah proses: kalau Halofy tertutup dengan cara apa pun, Soloist ikut berhenti.
 fn ikat(p: &Child) {
     static WADAH: Mutex<isize> = Mutex::new(0);
     let mut g = kunci(&WADAH);
@@ -552,7 +552,7 @@ fn tanya(v: &Value, harap: &str) -> Result<Value, String> {
     }
     Err("The player isn't responding. Try again.".into())
 }
-const BELUM: &str = "Halochord isn't connected to Spotify yet. Choose Set up player in your profile menu.";
+const BELUM: &str = "Halofy isn't connected to Spotify yet. Choose Set up player in your profile menu.";
 pub fn perintah(v: Value) -> Result<Value, String> {
     tanya(&v, "")
 }
@@ -683,7 +683,7 @@ pub fn nomor_alat() -> Option<String> {
 pub fn lupa_alat() {
     *kunci(&NOMOR) = None
 }
-/// Nomor alat Halochord di akun ini; sesudah dinyalakan butuh beberapa detik sampai Spotify mengenalnya.
+/// Nomor alat Halofy di akun ini; sesudah dinyalakan butuh beberapa detik sampai Spotify mengenalnya.
 pub fn cari_alat() -> Result<String, String> {
     if let Some(n) = nomor_alat() {
         return Ok(n);
@@ -697,7 +697,7 @@ pub fn cari_alat() -> Result<String, String> {
             return Ok(n);
         }
     }
-    Err("Spotify doesn't see Halochord on this account. Make sure you picked it while logged in to the same account.".into())
+    Err("Spotify doesn't see Halofy on this account. Make sure you picked it while logged in to the same account.".into())
 }
 /// Antrean dalam bentuk `queue list`.
 pub fn antre() -> Result<Value, String> {
