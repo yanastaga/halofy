@@ -265,6 +265,8 @@ pub struct Kanvas {
     isi: RefCell<Option<Bitmap>>,
     ukuran: Cell<(u32, u32)>,
     gerak: Cell<Option<Matriks>>,
+    /// Letak titik nol lapisan yang sedang dibuka.
+    asal: Cell<(f32, f32)>,
     ikon: RefCell<HashMap<usize, Rc<Path>>>,
     topeng: RefCell<HashMap<Vec<u32>, Bitmap>>,
     teks: RefCell<HashMap<KunciTeks, Rc<Teks>>>,
@@ -297,6 +299,7 @@ impl Kanvas {
             isi: RefCell::default(),
             ukuran: Cell::new((w.max(1), t.max(1))),
             gerak: Cell::new(None),
+            asal: Cell::new((0.0, 0.0)),
             ikon: RefCell::default(),
             topeng: RefCell::default(),
             teks: RefCell::default(),
@@ -330,6 +333,7 @@ impl Kanvas {
     fn dasar(&self) {
         let mut c = self.c.borrow_mut();
         c.reset_transform();
+        c.translate(self.asal.get().0, self.asal.get().1);
         c.scale(self.k, self.k)
     }
     pub fn mulai(&self) {
@@ -514,6 +518,7 @@ impl Kanvas {
     /// Kerjakan `f` di gambar lain, lalu kembali ke layar.
     fn di(&self, b: &Bitmap, z: (f32, f32), f: impl FnOnce()) {
         let lama = self.gerak.get();
+        let asal = self.asal.replace((0.0, 0.0));
         {
             let mut c = self.c.borrow_mut();
             c.save();
@@ -528,7 +533,8 @@ impl Kanvas {
             c.set_render_target(self.isi.borrow().as_ref().map_or(RenderTarget::Screen, |b| RenderTarget::Image(b.id)));
             c.restore()
         }
-        self.gerak.set(lama)
+        self.gerak.set(lama);
+        self.asal.set(asal)
     }
     /// Isi kanvas kecil: `f` menerima fungsi untuk menempel gambar dengan letak dan kepekatannya.
     pub fn isi_kecil(&self, rt: &Kecil, dasar: Warna, f: impl FnOnce(&dyn Fn(Matriks, &Bitmap, Kotak, f32))) {
@@ -556,9 +562,18 @@ impl Kanvas {
             Some(m) => LayerEffects::new().with_mask(m.id, MaskKind::Alpha, x, y, q.w * self.k, q.h * self.k),
             None => LayerEffects::new(),
         };
-        let _ = self.c.borrow_mut().begin_layer(&e); // kalau tidak muat, isinya digambar biasa
+        // Lapisan punya titik nol sendiri. Geserannya diingat, karena teks dan perpindahan menyetel ulang letaknya.
+        let lama = self.asal.get();
+        {
+            let mut c = self.c.borrow_mut();
+            let a = c.transform().0;
+            let _ = c.begin_layer(&e); // kalau tidak muat, isinya digambar biasa
+            let b = c.transform().0;
+            self.asal.set((lama.0 + b[4] - a[4], lama.1 + b[5] - a[5]))
+        }
         f();
         self.c.borrow_mut().end_layer();
+        self.asal.set(lama);
         self.potong_usai()
     }
     /// Pola kepekatan untuk `lapis`. Bentuknya jarang berubah, jadi disimpan.
@@ -716,6 +731,7 @@ impl Kanvas {
         let (mut c, k) = (self.c.borrow_mut(), self.k);
         c.save();
         c.reset_transform();
+        c.translate(self.asal.get().0, self.asal.get().1);
         if let Some(m) = self.gerak.get() {
             c.set_transform(&ubah(Matriks { M31: m.M31 * k, M32: m.M32 * k, ..m }))
         }
