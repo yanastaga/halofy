@@ -27,7 +27,7 @@ Written entirely in Rust. No browser engine inside.
 
 Minimise Halofy or switch to another window, and your music shrinks into a small island at the top of the screen. Click it for the cover, progress and controls. Click anywhere else and it tucks itself away.
 
-<img src="docs/island.webp" alt="The island opening from a small pill into player controls, then closing again">
+<img src="docs/island.webp" alt="The island on a Windows desktop, opening from a small pill into player controls, then closing again">
 
 ## Lyrics worth looking at
 
@@ -35,11 +35,13 @@ Full-screen lyrics that rise line by line and fill in as they are sung, over a s
 
 <img src="docs/lyrics.webp" alt="Full-screen animated lyrics next to an album cover">
 
+<sub>The lyrics in this recording are sample text.</sub>
+
 ## Glass that follows the music
 
 Every panel is lit by the song you are playing. Change the song and the whole window changes with it.
 
-<img src="docs/now-playing.webp" alt="Home screen with the Now playing panel and lyrics preview open">
+<img src="docs/now-playing.webp" alt="Home screen with the queue open in the side panel">
 
 <img src="docs/playlist.webp" alt="A playlist page with cover, song list and dates">
 

@@ -21,6 +21,8 @@ Seluruhnya ditulis dengan Rust, tanpa mesin browser.
 
 <img src="docs/lyrics.webp" alt="Lirik layar penuh">
 
+<sub>Teks lirik di rekaman ini cuma contoh.</sub>
+
 </div>
 
 > [!IMPORTANT]
