@@ -10,8 +10,10 @@ mkdir -p foto
 export LIRIK_API=http://127.0.0.1:8992/ HALO_UJI_SUARA=2 HALO_UJI_PULAU=1 HALO_UJI_IRAMA=1 HALO_UJI_API=http://127.0.0.1:8990 HALO_UJI_SOLOIST=8991
 jalan() { # langkah, folder rumah
   if [ "$(uname)" = Darwin ]; then
-    (sleep 9; screencapture -x "$akar/foto/layar-$1.png") &
-    HOME=$2 perl -e 'alarm 60; exec @ARGV' "$akar/target/coba/halofy"
+    # Mac uji di GitHub tidak punya kartu grafis, satu gambar bisa makan sedetik lebih. Semua jedanya dilipatempatkan.
+    awk '$1=="tunggu"{$2*=4}1' "$HALO_UJI_LANGKAH" > "$2/langkah.txt"
+    (sleep 36; screencapture -x "$akar/foto/layar-$1.png") &
+    HALO_UJI_LANGKAH=$2/langkah.txt HOME=$2 perl -e 'alarm 200; exec @ARGV' "$akar/target/coba/halofy"
   else
     HOME=$2 XDG_DATA_HOME=$2/data HALO_LAYAR="$akar/foto/layar-$1.png" timeout 90 xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- bash -c 'openbox & sleep 1; (sleep 9; import -window root "$HALO_LAYAR") & "$0"' "$akar/target/coba/halofy"
   fi
