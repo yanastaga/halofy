@@ -55,7 +55,7 @@ The Soloist player described below runs next to it and used about 85 MB more.
 - Search, browse, Liked Songs, albums, artists and podcasts
 - Create and edit playlists: name, description, cover, order, add and remove
 - A green check on every song that is already in one of your playlists
-- Queue, devices, shuffle, repeat, sleep timer
+- Queue, devices, shuffle and Smart Shuffle, repeat, sleep timer
 - Quick jump with `Ctrl+K`, media keys and the Windows media panel
 - Terminal commands: `Halofy.exe play`, `pause`, `next`, `previous`, `now-playing`
 - Optional: keep playing from the tray, start with Windows, light theme, reduced motion
@@ -90,7 +90,7 @@ In this mode you can't open Spotify's own mixes such as Discover Weekly, edit pl
 
 Your login and Soloist key stay on your computer, in the `sistem` folder next to the app. Don't share that folder. Halofy has no server, no account, no ads and no tracking.
 
-To work, it talks to Spotify, sends song titles and artists to [LRCLIB](https://lrclib.net) for lyrics, may look up sharper covers through Apple's and Deezer's public search, and loads its typeface from Google Fonts.
+To work, it talks to Spotify, sends song titles and artists to [LRCLIB](https://lrclib.net) for lyrics, gets covers from Spotify and sometimes looks up sharper ones through Apple's and Deezer's public search, and loads its typeface from Google Fonts.
 
 ## Build it yourself
 

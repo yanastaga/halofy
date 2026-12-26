@@ -315,6 +315,13 @@ fn beda(a: &[f32], b: &[f32]) -> f32 {
 }
 pub fn cover_besar(d: &Data, kecil: &[u8]) -> Option<Mentah> {
     const U: u32 = 900;
+    // Alamat covernya diketahui: ambil ukuran aslinya langsung dari Spotify, tidak perlu mencari ke tempat lain.
+    if crate::soloist::nyala() {
+        let k = crate::soloist::keadaan();
+        if let Some(m) = Some(k).filter(|k| k.judul == d.title).and_then(|k| cover::spotify(&k.gambar, true)).and_then(|b| buka(&b, U).ok()) {
+            return Some(m);
+        }
+    }
     if let Some(m) = cover::saved(kecil).and_then(|b| buka(&b, U).ok()) {
         return Some(m);
     }

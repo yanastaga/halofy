@@ -1,8 +1,9 @@
 // Tanda ceklis, pilih artis atau album, radio, pilih banyak lagu, dan susunan koleksi.
 use crate::app::*;
 use crate::fitur::Bentuk;
-use crate::kanvas::Kotak;
-use crate::{cari, soloist};
+use crate::data::catat;
+use crate::kanvas::{hijau, putih, Kotak};
+use crate::{cari, ikon, soloist};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -33,6 +34,14 @@ pub struct Lengkap {
     pub sendiri: bool,
     /// Panel kanan menampilkan yang baru diputar, bukan antrean.
     pub riwayat: bool,
+    /// Lagu yang diselipkan smart shuffle, dan sudah berapa lagu sejak yang terakhir.
+    pub saranku: HashSet<String>,
+    pintar_ke: u32,
+    memintar: bool,
+    /// Ada saran yang sudah di antrean tapi belum diputar.
+    terselip: bool,
+    /// Mode acak yang dipilih sebelum ada lagu.
+    ingin_acak: Option<bool>,
 }
 struct Ubahan {
     u: String,
@@ -53,7 +62,7 @@ pub const TOMBOL: &[(&str, &str)] = &[
     ("Back 10 seconds", "Shift + Left"),
     ("Forward 10 seconds", "Shift + Right"),
     ("Mute", "M"),
-    ("Shuffle", "S"),
+    ("Shuffle mode", "S"),
     ("Repeat", "R"),
     ("Like this song", "B"),
     ("Add to playlist", "A"),
@@ -368,10 +377,83 @@ impl App {
         let cocok = |x: &&Isi| x.n == self.dari && !x.lagu() && !x.folder();
         self.pustaka.iter().chain(b.into_iter().flat_map(|b| b.untuk.iter().chain(&b.mix).chain(&b.radio).chain(&b.artis))).find(cocok).cloned().or_else(|| self.hal.iter().filter(|h| h.k == K::Isi && h.judul == self.dari).map(|h| h.x.clone()).next()).or_else(|| self.riwayat().iter().find(cocok).cloned())
     }
-    pub fn putar_acak(&mut self, x: &Isi, id: u64) {
-        self.suruh("acak 1");
-        let x = (**x).clone();
-        self.tunda(300, move |a| a.putar(&x, id, false, None))
+    /// 0 = berurutan, 1 = acak, 2 = acak ditambah lagu yang disarankan.
+    pub fn mode_acak(&self) -> usize {
+        if !self.lkp.ingin_acak.unwrap_or(self.d.acak) { 0 } else if self.ya("pintar") { 2 } else { 1 }
+    }
+    /// Cuma memilih mode; lagu yang sedang jalan tidak diganti dan tidak ada yang mulai diputar.
+    pub fn atur_acak(&mut self, m: usize) {
+        self.setelan["pintar"] = (m == 2).into();
+        self.simpan_setelan();
+        if !self.ada_lagu() {
+            // Belum ada lagu: diingat dulu, dan dipasang begitu ada yang diputar.
+            self.lkp.ingin_acak = Some(m > 0)
+        } else if self.d.acak != (m > 0) {
+            self.d.acak = m > 0;
+            self.suruh(if m > 0 { "acak 1" } else { "acak 0" })
+        }
+        self.lkp.pintar_ke = 0;
+        if m == 2 {
+            self.selipkan()
+        }
+        self.kabari(["Shuffle off", "Shuffle on", "Smart Shuffle on, with recommendations mixed in"][m.min(2)])
+    }
+    /// Tombol acak, dengan warna dan keterangan sesuai modenya.
+    pub fn tombol_acak(&mut self, x: f32, y: f32, r: f32, u: f32, nama: [&'static str; 3]) {
+        let m = self.mode_acak();
+        let c = if m > 0 { hijau() } else { putih(0.88) };
+        self.tombol_ikon(ikon::ACAK, x, y, r, u, c, nama[m], |a| a.atur_acak((a.mode_acak() + 1) % 3));
+        if m == 2 {
+            self.k.ikon(ikon::KILAU, x + u * 0.52, y - u * 0.5, u * 0.62, hijau())
+        }
+    }
+    /// Lagu berganti saat smart shuffle nyala: tiap tiga lagu diselipkan satu saran.
+    pub fn langkah_pintar(&mut self) {
+        if let Some(y) = self.lkp.ingin_acak.take().filter(|y| *y != self.d.acak) {
+            self.d.acak = y;
+            self.suruh(if y { "acak 1" } else { "acak 0" })
+        }
+        if self.mode_acak() != 2 || self.d.iklan > 0 || !self.uri.contains(":track:") {
+            return;
+        }
+        if self.lkp.saranku.contains(&self.uri) {
+            self.lkp.terselip = false;
+            return;
+        }
+        self.lkp.pintar_ke += 1;
+        if self.lkp.pintar_ke >= 3 {
+            (self.lkp.pintar_ke, self.lkp.terselip) = (0, false);
+            self.selipkan()
+        }
+    }
+    fn selipkan(&mut self) {
+        // Tombolnya diklik bolak-balik: sarannya tetap satu, tidak menumpuk.
+        if self.lkp.memintar || self.lkp.terselip || !self.ada_lagu() || !self.uri.contains(":track:") {
+            return;
+        }
+        self.lkp.memintar = true;
+        let (u, asal) = (self.uri.clone(), self.asal().map_or(String::new(), |x| x.u.clone()));
+        let artis: Vec<String> = self.d.artist.split(", ").take(2).map(String::from).collect();
+        let mut sudah: Vec<String> = self.lkp.saranku.iter().cloned().collect();
+        sudah.push(u);
+        sudah.extend(self.antrean.iter().map(|x| x.u.clone()));
+        sudah.extend(self.riwayat().iter().filter(|x| x.lagu()).map(|x| x.u.clone()));
+        self.tanya(move || cari::sisipan(&asal, artis, sudah), |a, v| {
+            a.lkp.memintar = false;
+            if let Some(e) = salah(&v) {
+                return catat(format!("smart shuffle: {e}"));
+            }
+            if a.mode_acak() != 2 {
+                return;
+            }
+            let u = teks(&v, "u");
+            if a.lkp.saranku.len() > 300 {
+                a.lkp.saranku.clear()
+            }
+            a.lkp.saranku.insert(u.clone());
+            a.lkp.terselip = true;
+            a.atur("antre", "", &u, "", 0, |a, _| a.muat_antre())
+        })
     }
 
     // ---------- memilih beberapa lagu ----------
@@ -633,9 +715,7 @@ impl App {
         if !self.ada_lagu() || self.d.iklan > 0 {
             return;
         }
-        let y = !self.d.acak;
-        self.suruh(if y { "acak 1" } else { "acak 0" });
-        self.kabari(if y { "Shuffle on" } else { "Shuffle off" })
+        self.atur_acak((self.mode_acak() + 1) % 3)
     }
     pub fn ulang_kini(&mut self) {
         if !self.ada_lagu() || self.d.iklan > 0 {

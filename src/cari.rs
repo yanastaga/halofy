@@ -763,6 +763,19 @@ pub fn saran(artis: Vec<String>, sudah: Vec<String>, ke: usize) -> String {
     }
     json!({ "lagu": o }).to_string()
 }
+/// Satu lagu untuk diselipkan smart shuffle: dari artis lagu yang jalan, tapi belum ada di playlistnya.
+pub fn sisipan(asal: &str, artis: Vec<String>, mut sudah: Vec<String>) -> String {
+    if sah(asal) && !asal.contains(":artist:") {
+        let l = simpanan().ambil(&format!("isi-alamat {asal}"), || isi_alamat(asal, 2000).map(|l| json!(l).to_string()));
+        sudah.extend(l.ok().and_then(|t| serde_json::from_str::<Vec<String>>(&t).ok()).unwrap_or_default())
+    }
+    let ke = jam() as usize / 60 % 5;
+    let v: Value = serde_json::from_str(&saran(artis, sudah, ke)).unwrap_or_default();
+    match v["lagu"][0]["u"].as_str() {
+        Some(x) => json!({ "u": x }).to_string(),
+        None => json!({"salah": v["salah"].as_str().unwrap_or("No recommendations for this song yet.")}).to_string(),
+    }
+}
 /// Alamat semua lagu di album atau playlist.
 pub fn alamat_isi(u: &str) -> String {
     if !sah(u) {

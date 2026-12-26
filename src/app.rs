@@ -446,6 +446,8 @@ pub struct App {
     /// Versi kecilnya, untuk bar bawah.
     pub cover_mini: Option<ID2D1Bitmap>,
     pub cover_sejak: Instant,
+    /// Cover yang sudah terpasang untuk lagu ini.
+    cover_punya: i64,
     pub latar: Option<LatarLayar>,
     pub latar_lama: Option<LatarLayar>,
     pub latar_sejak: Instant,
@@ -656,6 +658,7 @@ impl App {
             cover_lama: None,
             cover_mini: None,
             cover_sejak: n,
+            cover_punya: 0,
             latar: None,
             latar_lama: None,
             latar_sejak: n,
@@ -1063,9 +1066,23 @@ impl App {
         let Some(b) = kunci(&self.p.kecil).clone() else { return self.cover_id = 0 };
         let (id, d) = (self.cover_id, self.d.clone());
         let b2 = b.clone();
+        // Cover dari Spotify sudah 640 titik, jadi langsung dipasang; ukuran aslinya menyusul tanpa terasa.
+        let langsung = soloist::nyala();
+        if langsung {
+            let b = b.clone();
+            self.kerja(move || crate::cover::siap(&soloist::gambar_kini(), true).and_then(|b| gambar::buka(&b, 900).ok()).or_else(|| gambar::buka(&b, 900).ok()), move |a, m| {
+                if let Some(m) = m.filter(|_| a.cover_id == id && a.cover_punya != id) {
+                    a.cover_punya = id;
+                    a.pasang_cover(&m)
+                }
+            })
+        }
         self.kerja(move || gambar::buka(&b2, 300).ok().map(|m| (gambar::latar(&m), m)), move |a, r| {
             let Some((l, m)) = r.filter(|_| a.cover_id == id) else { return };
             a.pasang_latar(l);
+            if langsung {
+                return;
+            }
             // Versi kecil baru dipakai kalau versi besarnya belum juga datang.
             a.tunda(3000, move |a| {
                 if a.cover_id == id && a.cover.as_ref().is_none_or(|_| a.cover_sejak.elapsed().as_millis() > 3100) {
@@ -1075,7 +1092,13 @@ impl App {
         });
         self.kerja(move || gambar::cover_besar(&d, &b), move |a, m| {
             if let Some(m) = m.filter(|_| a.cover_id == id) {
-                a.pasang_cover(&m)
+                // Gambarnya sama, cuma lebih tajam: diganti tanpa memudar.
+                let sama = std::mem::replace(&mut a.cover_punya, id) == id;
+                let (lama, sejak) = (a.cover_lama.clone(), a.cover_sejak);
+                a.pasang_cover(&m);
+                if sama && langsung {
+                    (a.cover_lama, a.cover_sejak) = (lama, sejak)
+                }
             }
         })
     }
@@ -1127,7 +1150,10 @@ impl App {
                     a.catat(&Item { u: a.uri.clone(), n: a.d.title.clone(), a: a.d.artist.clone(), ..Default::default() })
                 }
                 a.muat_info();
-                a.muat_antre()
+                a.muat_antre();
+                if baru {
+                    a.langkah_pintar()
+                }
             })
         })
     }

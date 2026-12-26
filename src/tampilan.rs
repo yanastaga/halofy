@@ -1341,8 +1341,7 @@ impl App {
         }
         let mut bx = x + 88.0;
         if j != "show" {
-            let y2 = h.x.clone();
-            self.tombol_ikon(ikon::ACAK, bx, y + 27.0, 21.0, 23.0, putih(0.9), "Shuffle play", move |a| a.putar_acak(&y2, i));
+            self.tombol_acak(bx, y + 27.0, 21.0, 23.0, ["Turn on shuffle", "Turn on Smart Shuffle", "Turn off shuffle"]);
             bx += 48.0
         }
         if !h.suka {
@@ -2218,8 +2217,8 @@ impl App {
         // Tengah: tombol dan garis waktu.
         let cx = q.x + q.w / 2.0;
         let (ty, hidup) = (q.y + 28.0, if ada && self.d.iklan == 0 { 1.0 } else { 0.35 });
-        let (acak, ulang) = (self.d.acak, self.d.ulang);
-        self.tombol_ikon(ikon::ACAK, cx - 96.0, ty, 19.0, 20.0, if acak { hijau() } else { putih(0.85) }, if acak { "Disable shuffle" } else { "Enable shuffle" }, move |a| a.suruh(if acak { "acak 0" } else { "acak 1" }));
+        let ulang = self.d.ulang;
+        self.tombol_acak(cx - 96.0, ty, 19.0, 20.0, ["Enable shuffle", "Enable Smart Shuffle", "Disable shuffle"]);
         self.tombol_ikon(ikon::PREV, cx - 49.0, ty, 19.0, 23.0, putih(hidup), "Previous", |a| a.ganti("prev"));
         self.tombol_main(cx, ty, 20.0);
         self.tombol_ikon(ikon::NEXT, cx + 49.0, ty, 19.0, 23.0, putih(hidup), "Next", |a| a.ganti("next"));

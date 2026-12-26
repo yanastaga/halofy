@@ -68,6 +68,28 @@ fn load(u: &str) -> Result<Arc<Gambar>, String> {
         Ok(Arc::new(Gambar { isi }))
     })
 }
+/// Cover dari server Spotify. Yang diminta besar = ukuran aslinya, selain itu 640 titik.
+fn alamat(u: &str, besar: bool) -> Option<String> {
+    let id = u.strip_prefix("https://i.scdn.co/image/ab67616d").filter(|x| x.len() == 32 && x.bytes().all(|c| c.is_ascii_hexdigit()))?;
+    Some(format!("https://i.scdn.co/image/ab67616d{}{}", if besar { "000082c1" } else { "0000b273" }, &id[8..]))
+}
+static SPOTIFY: LazyLock<Simpanan<Arc<Vec<u8>>>> = LazyLock::new(|| Simpanan::baru(14));
+pub fn spotify(u: &str, besar: bool) -> Option<Arc<Vec<u8>>> {
+    let u = match alamat(u, besar) {
+        Some(x) => x,
+        None if besar => return None,
+        None => u.to_string(),
+    };
+    SPOTIFY.ambil(&u, || {
+        let mut b = vec![];
+        get(&u)?.into_reader().take(20_000_000).read_to_end(&mut b).map_err(|e| e.to_string())?;
+        if b.is_empty() { Err("kosong".into()) } else { Ok(Arc::new(b)) }
+    }).ok()
+}
+/// Sudah ada di memori, tanpa mengunduh.
+pub fn siap(u: &str, besar: bool) -> Option<Arc<Vec<u8>>> {
+    SPOTIFY.lihat(&alamat(u, besar)?)
+}
 fn itunes(q: &str) -> Result<Vec<Calon>, String> {
     let v: Value = serde_json::from_reader(get(&format!("https://itunes.apple.com/search?media=music&entity=song&limit=15&term={q}"))?.into_reader()).map_err(|e| e.to_string())?;
     let g = |x: &Value, k: &str| x[k].as_str().unwrap_or("").to_string();

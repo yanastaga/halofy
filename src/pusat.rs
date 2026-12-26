@@ -60,7 +60,9 @@ impl Pusat {
             // Lagu berganti: lirik dan cover besar langsung dicari, tidak menunggu jendela meminta.
             let e = d.clone();
             std::thread::spawn(move || lirik::find(&e));
-            std::thread::spawn(move || cover::art(&d, 0).is_ok());
+            if !crate::soloist::nyala() {
+                std::thread::spawn(move || cover::art(&d, 0).is_ok());
+            }
         }
     }
     /// Internet putus atau tersambung lagi. Saat tersambung, jendela melanjutkan lagu yang sedang diputar.

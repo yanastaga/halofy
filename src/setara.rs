@@ -813,8 +813,8 @@ impl App {
             }
             "mute" => self.bisukan(),
             "shuffle" => {
-                let y = nyala(self.d.acak)?;
-                self.suruh(if y { "acak 1" } else { "acak 0" })
+                let m = if a.get(1) == Some(&"smart") { 2 } else { nyala(self.d.acak)? as usize };
+                self.atur_acak(m)
             }
             "repeat" => {
                 let i = match a.get(1).copied() {

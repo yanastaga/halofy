@@ -2,7 +2,7 @@
 // Programnya diunduh langsung dari Spotify, dinyalakan dan dimatikan bersama Halofy, dan disuruh lewat WebSocket di laptop ini saja.
 use crate::data::{agen, catat, kini as jam_kini, kunci, sistem, Data};
 use crate::pusat::Pusat;
-use crate::{jendela, masuk, spotify, web};
+use crate::{cover, jendela, masuk, spotify, web};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -42,10 +42,10 @@ pub struct Keadaan {
     pub salah: String,
     /// Sudah ada kabar dari Soloist soal akunnya.
     pub tahu: bool,
-    judul: String,
+    pub judul: String,
     artis: String,
     album: String,
-    gambar: String,
+    pub gambar: String,
     lama: i64,
     pos: i64,
     at: i64,
@@ -791,9 +791,27 @@ fn tombol(c: &str) {
         }
     }
 }
+/// Cover beberapa lagu berikutnya diunduh duluan, supaya waktu dilompati langsung tampil.
+fn siapkan_cover(u: &str) {
+    std::thread::sleep(Duration::from_millis(500));
+    if keadaan().gambar != u {
+        return;
+    }
+    cover::spotify(u, true);
+    let l = antre().unwrap_or_default();
+    for x in l["next_tracks"].as_array().into_iter().flatten().take(3) {
+        if keadaan().gambar != u {
+            return;
+        }
+        if let Some(g) = x["image"].as_str().filter(|g| !g.is_empty()) {
+            cover::spotify(g, false);
+            cover::spotify(g, true);
+        }
+    }
+}
 /// Teruskan kabar Soloist ke jendela selama mode ini nyala.
 pub fn putar(p: &Pusat, rx: &Receiver<String>) {
-    type Cover = Arc<Mutex<Option<(String, Vec<u8>)>>>;
+    type Cover = Arc<Mutex<Option<(String, Arc<Vec<u8>>)>>>;
     let tx = kunci(&p.tombol).clone();
     *kunci(&BANGUN) = Some(tx.clone());
     let (mut akhir, mut suara, mut ukur) = (None::<Data>, spotify::meter(), Instant::now());
@@ -811,12 +829,10 @@ pub fn putar(p: &Pusat, rx: &Receiver<String>) {
                         if keadaan().gambar != u {
                             return; // lagunya sudah ganti
                         }
-                        let mut b = vec![];
-                        let r = agen().get(&u).timeout(Duration::from_secs(15)).call().ok().and_then(|r| r.into_reader().take(10_000_000).read_to_end(&mut b).ok());
-                        if r.is_some() && !b.is_empty() {
-                            *kunci(&c) = Some((u, b));
+                        if let Some(b) = cover::spotify(&u, false) {
+                            *kunci(&c) = Some((u.clone(), b));
                             let _ = tx.send(String::new());
-                            return;
+                            return siapkan_cover(&u);
                         }
                     }
                 });
@@ -824,7 +840,7 @@ pub fn putar(p: &Pusat, rx: &Receiver<String>) {
         }
         if let Some((_, b)) = kunci(&cover).take_if(|x| x.0 == diminta) {
             id = jam_kini();
-            *kunci(&p.kecil) = Some(Arc::new(b))
+            *kunci(&p.kecil) = Some(b)
         }
         let d = k.data(id);
         if akhir.as_ref() != Some(&d) {

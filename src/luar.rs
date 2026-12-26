@@ -242,7 +242,7 @@ const BANTUAN: &str = "Halofy is controlled with:
   play-pause, play, pause, next, previous
   seek <seconds>, seek -- -15, seek-to <seconds>
   volume <0-100>, volume-up [n], volume-down [n], mute
-  shuffle [on|off], repeat [off|context|track], like
+  shuffle [on|off|smart], repeat [off|context|track], like
   play-uri <link>, play-search [--kind artist|album|playlist] <words>
   now-playing [--raw], show, or a Spotify link to open it";
 /// `Halofy.exe next` dan sejenisnya: diteruskan ke Halofy yang sedang terbuka. None = bukan perintah, buka seperti biasa.

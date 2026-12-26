@@ -132,6 +132,10 @@ impl<V: Clone> Simpanan<V> {
         }
         r
     }
+    /// Yang sudah jadi saja; tidak menunggu dan tidak membuat baru.
+    pub fn lihat(&self, k: &str) -> Option<V> {
+        kunci(&self.isi).0.get(k)?.get()?.clone().ok()
+    }
     fn buang(&self, k: &str, s: &Isi<V>) {
         let mut g = kunci(&self.isi);
         if g.0.get(k).is_some_and(|x| Arc::ptr_eq(x, s)) {
