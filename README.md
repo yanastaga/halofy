@@ -12,12 +12,16 @@ Written entirely in Rust. No browser engine inside.
 [**Download for Windows**](https://github.com/yanastaga/halofy/releases/latest) · [Set up](#set-up) · [Bahasa Indonesia](README.id.md)
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-ff7a9c)
+![Spotify Premium required](https://img.shields.io/badge/Spotify%20Premium-required-1ed760)
 ![Windows](https://img.shields.io/badge/Windows-x64-7a5cff)
 ![Rust](https://img.shields.io/badge/100%25-Rust-ffb35c)
 
 <img src="docs/home.webp" alt="Halofy home screen with glass panels coloured by the current cover">
 
 </div>
+
+> [!IMPORTANT]
+> **You need Spotify Premium.** Free accounts are not supported. Halofy plays through Spotify's own players with your own account. It doesn't unlock Premium features or download songs.
 
 ## A Dynamic Island for your desktop
 
@@ -130,6 +134,7 @@ Halofy says you're all set. From now on the Spotify app can stay closed.
 | Halofy is not in Spotify's device list | Keep the setup window open, check that both use the same account, and allow Halofy and Soloist through the Windows firewall. |
 | Login works, but your library stays empty | If the Client ID belongs to someone else, they have to add you first. See below. |
 | "The player keeps stopping" | Create a new Soloist key. In Halofy, choose **Log out** in the profile menu, then do the setup again with the new key. |
+| Music stops a few minutes after the screen turns off, on battery | Windows puts the computer to sleep. In Windows **Settings > System > Power & battery**, set a longer sleep time on battery. |
 
 Spotify makes each Soloist version stop working after 90 days. Halofy fetches a new one by itself before that.
 
@@ -147,15 +152,39 @@ Your login and Soloist key stay on your computer, in the `sistem` folder next to
 
 To work, it talks to Spotify, sends song titles and artists to [LRCLIB](https://lrclib.net) for lyrics, gets covers from Spotify and sometimes looks up sharper ones through Apple's and Deezer's public search, and loads its typeface from Google Fonts.
 
-## Build it yourself
+## Built in Rust
 
-With [Rust](https://rustup.rs) and the `stable-x86_64-pc-windows-gnu` toolchain:
+All of Halofy's own code is Rust, about 17,000 lines. There is no Electron and no web view: the window, the lyrics and the island are drawn directly with Direct2D and DirectWrite through Microsoft's [`windows`](https://crates.io/crates/windows) crate.
+
+The sound is the one part that isn't ours. It comes from the Spotify app or from Soloist, which are Spotify's own closed-source programs and are not in this repository.
+
+### Build it yourself
+
+On 64-bit Windows, install [Rust](https://rustup.rs), then run:
 
 ```
-cargo run --example rakit -- Halofy.exe
+rustup toolchain install stable-x86_64-pc-windows-gnu
+git clone https://github.com/yanastaga/halofy
+cd halofy
+cargo +stable-x86_64-pc-windows-gnu run --locked --example rakit -- Halofy.exe
 ```
 
-The code comments are in Indonesian.
+This makes `Halofy.exe` in the same folder, with its icon and version details. Use this command instead of `cargo build`, which leaves those out. To run the tests, use `cargo +stable-x86_64-pc-windows-gnu test --locked`.
+
+### Find your way around
+
+File names and comments are in Indonesian.
+
+| File | What it does |
+| --- | --- |
+| `app.rs` | App state, pages and playback |
+| `tampilan.rs`, `kanvas.rs` | Drawing the window |
+| `pulau.rs` | Dynamic Island |
+| `lirik.rs`, `lirikan.rs` | Finding lyrics and animating them |
+| `soloist.rs`, `siap.rs` | Soloist and its setup |
+| `masuk.rs`, `web.rs` | Login and Spotify's Web API |
+| `spotify.rs`, `cari.rs` | Working with the Spotify app |
+| `examples/rakit.rs` | Building the final `.exe` |
 
 ## Good to know
 

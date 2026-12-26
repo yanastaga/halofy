@@ -1,4 +1,4 @@
-// Halofy: tampilan lain untuk Spotify. Lagunya tetap diputar aplikasi Spotify di latar belakang.
+// Halofy: pemutar musik untuk pengguna Spotify Premium. Suaranya dari Soloist atau aplikasi Spotify, dua-duanya buatan Spotify.
 #![cfg_attr(not(feature = "uji"), windows_subsystem = "windows")]
 mod app;
 mod cari;

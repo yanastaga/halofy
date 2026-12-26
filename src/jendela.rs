@@ -407,7 +407,7 @@ fn langkah(h: HWND) -> u32 {
     if BERIKUT.get().is_some_and(|b| b <= n) {
         lukis(h)
     }
-    if let Some((main, ada, jaga)) = dengan(|a| (a.main, a.ada_lagu() && a.d.iklan == 0, a.main && a.ya("terjaga"))) {
+    if let Some((main, ada, jaga)) = dengan(|a| (a.main, a.ada_lagu() && a.d.iklan == 0, a.main && a.ya("terjaga") && crate::soloist::di_sini())) {
         luar::segarkan_tombol(h, main, ada);
         luar::terjaga(jaga)
     }

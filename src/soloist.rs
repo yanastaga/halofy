@@ -636,6 +636,10 @@ static DARI_SUKA: AtomicBool = AtomicBool::new(false);
 pub fn dari_suka(y: bool) {
     DARI_SUKA.store(y, Relaxed)
 }
+/// Lagunya keluar dari laptop ini, bukan dari HP atau speaker lain.
+pub fn di_sini() -> bool {
+    !nyala() || keadaan().aktif
+}
 /// Asal lagunya berganti sejak terakhir ditanya, walau lagunya sama.
 pub fn asal_baru() -> bool {
     static LALU: Mutex<String> = Mutex::new(String::new());

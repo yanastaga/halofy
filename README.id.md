@@ -9,7 +9,11 @@
 Pemutar musik Windows gratis untuk pengguna Spotify Premium, dengan tampilan kaca, lirik berjalan, dan Dynamic Island.<br>
 Seluruhnya ditulis dengan Rust, tanpa mesin browser.
 
-[**Unduh untuk Windows**](https://github.com/yanastaga/halofy/releases/latest) · [English](README.md)
+[**Unduh untuk Windows**](https://github.com/yanastaga/halofy/releases/latest) · [Cara pasang](#cara-pasang) · [English](README.md)
+
+![Wajib Spotify Premium](https://img.shields.io/badge/Spotify%20Premium-wajib-1ed760)
+![Windows](https://img.shields.io/badge/Windows-x64-7a5cff)
+![Rust](https://img.shields.io/badge/100%25-Rust-ffb35c)
 
 <img src="docs/home.webp" alt="Beranda Halofy">
 
@@ -18,6 +22,9 @@ Seluruhnya ditulis dengan Rust, tanpa mesin browser.
 <img src="docs/lyrics.webp" alt="Lirik layar penuh">
 
 </div>
+
+> [!IMPORTANT]
+> **Wajib Spotify Premium.** Akun gratis tidak didukung. Halofy memutar lagu lewat pemutar buatan Spotify sendiri, dengan akunmu sendiri. Halofy tidak membuka fitur Premium dan tidak mengunduh lagu.
 
 ## Cara pasang
 
@@ -85,6 +92,7 @@ Setelah itu aplikasi Spotify boleh ditutup.
 | Halofy tidak ada di daftar perangkat Spotify | Biarkan jendela pemasangannya terbuka, pastikan akunnya sama, dan izinkan Halofy serta Soloist di firewall Windows. |
 | Login berhasil, tapi koleksinya kosong | Kalau Client ID-nya milik orang lain, dia harus mendaftarkanmu dulu. Lihat di bawah. |
 | "The player keeps stopping" | Buat kunci Soloist baru. Di Halofy, pilih **Log out** di menu profil, lalu ulangi pemasangannya dengan kunci baru itu. |
+| Lagu berhenti beberapa menit setelah layar mati, waktu pakai baterai | Windows menidurkan laptopnya. Di **Settings > System > Power & battery**, panjangkan waktu tidur saat memakai baterai. |
 
 Setiap versi Soloist berhenti berfungsi setelah 90 hari. Halofy mengunduh versi barunya sendiri sebelum itu.
 
@@ -99,6 +107,23 @@ Tidak ada unduhan offline, equalizer, crossfade, aktivitas teman, dan video musi
 ## Data kamu
 
 Login dan kunci Soloist tersimpan di komputermu, di folder `sistem` di sebelah aplikasinya. Jangan bagikan folder itu. Tidak ada server, iklan, atau pelacakan. Judul lagu dan artis dikirim ke [LRCLIB](https://lrclib.net) untuk mencari lirik.
+
+## Dibuat dengan Rust
+
+Semua kode Halofy ditulis dengan Rust, sekitar 17.000 baris. Tidak ada Electron atau mesin browser: jendela, lirik, dan Dynamic Island digambar langsung lewat Direct2D dan DirectWrite bawaan Windows.
+
+Yang bukan buatan kami hanya suaranya. Suara berasal dari aplikasi Spotify atau Soloist, program milik Spotify yang kodenya tertutup dan tidak ada di repo ini.
+
+Untuk merakit sendiri di Windows 64-bit, pasang [Rust](https://rustup.rs), lalu jalankan:
+
+```
+rustup toolchain install stable-x86_64-pc-windows-gnu
+git clone https://github.com/yanastaga/halofy
+cd halofy
+cargo +stable-x86_64-pc-windows-gnu run --locked --example rakit -- Halofy.exe
+```
+
+Hasilnya `Halofy.exe` di folder yang sama. Daftar isi kodenya ada di [README bahasa Inggris](README.md#find-your-way-around).
 
 ## Catatan
 

@@ -115,7 +115,8 @@ struct Tuju {
 impl App {
     // ---------- setelan ----------
     pub fn ya(&self, k: &str) -> bool {
-        self.setelan[k] == true
+        // Yang satu ini menyala sejak awal: tanpa itu lagunya berhenti begitu layar mati.
+        self.setelan[k].as_bool().unwrap_or(k == "terjaga")
     }
     /// Baca lagi setelan yang memengaruhi tampilan, termasuk yang mengikuti Windows.
     pub fn terapkan(&mut self) {
