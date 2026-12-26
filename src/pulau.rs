@@ -1,4 +1,4 @@
-// Dynamic Island: pil kaca yang warnanya dari cover, digambar dengan OpenGL di utas jendela utama.
+// Dynamic Island: pil kaca satu warna dari cover, digambar dengan OpenGL di utas jendela utama.
 use crate::data::{catat, kini, kunci, Data};
 use crate::kanvas::{asli, atur_terang, campur, gaya, kotak, warna, Bitmap, Kanvas, Mentah, Rak, Warna};
 use crate::pusat::Pusat;
@@ -55,10 +55,9 @@ pub struct Pulau {
     gagal: bool,
     letak: (i32, i32),
     cover: Option<(Arc<Vec<u8>>, Option<Bitmap>)>,
-    /// Isi kacanya: cover yang diburamkan. Yang lama ikut disimpan sebentar supaya pergantiannya memudar.
-    kaca: Option<Bitmap>,
-    kaca_lama: Option<Bitmap>,
-    ganti: Instant,
+    /// Warna kacanya sekarang, dan warna lagu yang dituju. Pergantiannya halus.
+    kaca: Option<[f32; 3]>,
+    kaca_ke: [f32; 3],
     aksen: Warna,
     d: Data,
     muncul: Pegas,
@@ -190,8 +189,7 @@ impl Pulau {
             letak: (0, 0),
             cover: None,
             kaca: None,
-            kaca_lama: None,
-            ganti: n,
+            kaca_ke: [0.13, 0.12, 0.16],
             aksen: asli(1.0),
             d: Data::default(),
             muncul: Pegas::default(),
@@ -210,8 +208,7 @@ impl Pulau {
         }
     }
     pub fn tutup(&mut self) {
-        (self.cover, self.kaca, self.kaca_lama) = (None, None, None);
-        self.layar = None
+        (self.cover, self.layar) = (None, None)
     }
     /// Jendelanya baru dibuat waktu island pertama kali dibutuhkan.
     fn siapkan(&mut self, el: &ActiveEventLoop, rak: &Rak) -> Result<(), String> {
@@ -387,7 +384,7 @@ impl Pulau {
             }
             return 100;
         }
-        self.gambar();
+        self.gambar(dt);
         // Halus saat bergerak; selebihnya cukup mengikuti nada, dan hampir berhenti saat dijeda.
         if gerak { 12 } else if self.d.status == "PLAYING" || self.mekar.ke == 1.0 { 38 } else { 90 }
     }
@@ -413,7 +410,7 @@ impl Pulau {
             }
         }
     }
-    fn gambar(&mut self) {
+    fn gambar(&mut self, dt: f32) {
         let (l, t, w, h, r) = self.pil();
         let Some((_, k)) = &self.layar else { return };
         // Cover baru.
@@ -422,8 +419,7 @@ impl Pulau {
             if let Ok(m) = gambar::buka(&b, 160) {
                 self.aksen = aksen(&m);
                 self.cover = Some((b, k.jadikan(&m)));
-                self.kaca_lama = std::mem::replace(&mut self.kaca, k.jadikan(&gambar::buram(&m, 0.085)));
-                self.ganti = Instant::now()
+                self.kaca_ke = gambar::warna_cover(&m)
             }
         }
         let e = self.mekar.x;
@@ -439,22 +435,12 @@ impl Pulau {
             k.bulat(kotak(l - j, t - j + 2.0, w + j * 2.0, h + j * 2.0), r + j, warna(0, 0, 0, 0.07))
         }
         let q = kotak(l, t, w, h);
-        let z = (self.ganti.elapsed().as_secs_f32() / 0.6).min(1.0);
-        if z >= 1.0 {
-            self.kaca_lama = None
+        let c = self.kaca.get_or_insert(self.kaca_ke);
+        for (a, b) in c.iter_mut().zip(self.kaca_ke) {
+            *a += (b - *a) * (1.0 - (-dt * 7.0).exp())
         }
-        match (&self.kaca_lama, &self.kaca) {
-            (a, Some(b)) => {
-                if let Some(a) = a {
-                    k.gambar(a, q, r, KACA)
-                }
-                k.gambar(b, q, r, if a.is_some() { z * z * (3.0 - 2.0 * z) } else { KACA })
-            }
-            _ => k.bulat(q, r, Warna { r: 0.1, g: 0.09, b: 0.13, a: KACA }),
-        }
-        // Pantulan: terang di atas, bening di tengah, sedikit terang lagi di bawah.
-        k.bulat_gradasi(q, r, (l, t), (l + w * 0.16, t + h), &[(0.0, asli(0.22)), (0.3, asli(0.05)), (0.6, asli(0.0)), (1.0, asli(0.06))]);
-        k.tepi(q, r, 1.15);
+        k.bulat(q, r, Warna { r: c[0], g: c[1], b: c[2], a: KACA });
+        k.bingkai(q, r, asli(0.2), 1.0);
 
         // Cover: kecil di kiri, membesar saat mekar.
         let s = campur(24.0, 62.0, e);
