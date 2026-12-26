@@ -5,9 +5,8 @@ use crate::pusat::Pusat;
 use crate::{soloist, web};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
-use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
@@ -54,17 +53,15 @@ fn rombongan(ops: Value) -> Result<Vec<Value>, String> {
 }
 fn jalankan(a: &[&str], masuk: Option<String>, batas: u64) -> Result<(bool, String), String> {
     let f = alat().ok_or("Search needs the latest version of the Spotify app.")?;
-    const TANPA_JENDELA: u32 = 0x0800_0000;
     // Pipa buatan sendiri (bukan Stdio::piped), karena yang bawaan dibuka asinkron dan bisa menghentikan seluruh program kalau bacaannya meleset.
     let (mut o, tulis) = std::io::pipe().map_err(|e| e.to_string())?;
     let (dari, ke) = std::io::pipe().map_err(|e| e.to_string())?;
-    let mut p = Command::new(f)
+    let mut p = crate::penjaga::proses(f)
         .args(a)
         .args(["--format", "json"])
         .stdin(if masuk.is_some() { Stdio::from(dari) } else { Stdio::null() })
         .stdout(tulis)
         .stderr(Stdio::null())
-        .creation_flags(TANPA_JENDELA)
         .spawn()
         .map_err(|e| e.to_string())?;
     let mut ke = ke;

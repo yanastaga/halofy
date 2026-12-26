@@ -238,13 +238,6 @@ pub const TANDA: usize = 0x4841_4c4f;
 pub fn berkas_jawab() -> PathBuf {
     sistem().join("jawab.txt")
 }
-const BANTUAN: &str = "Halofy is controlled with:
-  play-pause, play, pause, next, previous
-  seek <seconds>, seek -- -15, seek-to <seconds>
-  volume <0-100>, volume-up [n], volume-down [n], mute
-  shuffle [on|off|smart], repeat [off|context|track], like
-  play-uri <link>, play-search [--kind artist|album|playlist] <words>
-  now-playing [--raw], show, or a Spotify link to open it";
 /// `Halofy.exe next` dan sejenisnya: diteruskan ke Halofy yang sedang terbuka. None = bukan perintah, buka seperti biasa.
 pub fn perintah(a: &[String]) -> Option<i32> {
     let satu = a.first()?;
@@ -262,7 +255,7 @@ pub fn perintah(a: &[String]) -> Option<i32> {
         let _ = writeln!(std::io::stdout(), "{t}");
     };
     if ["--help", "help"].contains(&satu.as_str()) {
-        tulis(BANTUAN);
+        tulis(crate::setara::BANTUAN);
         return Some(0);
     }
     let Some(h) = h else {

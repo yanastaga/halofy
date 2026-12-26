@@ -4,8 +4,8 @@ use crate::fitur::Bentuk;
 use crate::jendela;
 use crate::kanvas::kotak;
 use crate::tampilan::{id, isian_id};
+use crate::tombol::*;
 use std::time::Instant;
-use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 impl App {
     pub fn aktif(&mut self) {

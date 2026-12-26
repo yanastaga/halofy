@@ -1,34 +1,57 @@
 // Halofy: pemutar musik untuk pengguna Spotify Premium. Suaranya dari Soloist atau aplikasi Spotify, dua-duanya buatan Spotify.
 #![cfg_attr(not(feature = "uji"), windows_subsystem = "windows")]
 mod app;
+mod brankas;
 mod cari;
 mod cover;
 mod data;
 mod fitur;
 mod gambar;
-mod hemat;
 mod iklan;
 mod ikon;
 mod jaringan;
-mod jendela;
 mod kanvas;
 mod lengkap;
 mod lirik;
 mod lirikan;
-mod luar;
 mod masukan;
 mod masuk;
-mod media;
-mod pasang;
-mod pulau;
+mod penjaga;
 mod pusat;
 mod setara;
 mod siap;
 mod soloist;
-mod spotify;
 mod suara;
 mod tampilan;
 mod web;
+
+// Bagian yang bersentuhan dengan sistem: satu untuk Windows, satu untuk Mac dan Linux.
+macro_rules! sistem {
+    ($($n:ident $w:literal $l:literal),*) => { $(
+        #[cfg(asli)]
+        #[path = $w]
+        mod $n;
+        #[cfg(not(asli))]
+        #[path = $l]
+        mod $n;
+    )* };
+}
+sistem!(
+    hemat "windows/hemat.rs" "lintas/hemat.rs",
+    jendela "windows/jendela.rs" "lintas/jendela.rs",
+    luar "windows/luar.rs" "lintas/luar.rs",
+    media "windows/media.rs" "lintas/media.rs",
+    pasang "windows/pasang.rs" "lintas/pasang.rs",
+    pulau "windows/pulau.rs" "lintas/pulau.rs",
+    spotify "windows/spotify.rs" "lintas/spotify.rs",
+    tombol "windows/tombol.rs" "lintas/tombol.rs"
+);
+#[cfg(not(asli))]
+#[path = "lintas/gl.rs"]
+mod gl;
+#[cfg(target_os = "macos")]
+#[path = "lintas/mac.rs"]
+mod mac;
 
 fn main() {
     std::panic::set_hook(Box::new(|e| data::catat(e)));
@@ -71,7 +94,7 @@ fn main() {
     }
     if let Err(e) = jendela::jalankan(p) {
         data::catat(format!("jendela: {e}"));
-        jendela::pesan("Halofy couldn't open its window. Try again, or restart your laptop first.")
+        jendela::pesan("Halofy couldn't open its window. Try again, or restart your computer first.")
     }
     if !cfg!(feature = "uji") {
         hemat::kembalikan()

@@ -1,0 +1,27 @@
+tunggu 5000
+ukuran 1280 720
+tunggu 1500
+foto beranda.png
+klik 110 226
+tunggu 2500
+foto playlist.png
+kanan 467 433
+tunggu 900
+foto menu.png
+tombol esc
+tunggu 400
+klik 332 321
+tunggu 3500
+foto main.png
+klik 573 30
+tunggu 400
+ketik neon
+tunggu 2500
+foto cari.png
+belakang
+tunggu 1500
+foto pulau1.png
+mekar
+tunggu 1500
+foto pulau2.png
+tutup

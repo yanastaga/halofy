@@ -1,13 +1,12 @@
 // Fitur pengaturan: ubah playlist, urutan lagu, folder, Jam, timer tidur, dan kecepatan podcast.
 use crate::app::*;
 use crate::gambar;
-use crate::kanvas::{Kotak, Mentah};
+use crate::kanvas::{Bitmap, Kotak, Mentah};
 use crate::{cari, hemat, jendela, soloist};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
-use windows::Win32::Graphics::Direct2D::ID2D1Bitmap;
 
 /// Isian dialog "Edit details". u kosong berarti playlist baru.
 pub struct Rincian {
@@ -16,7 +15,7 @@ pub struct Rincian {
     pub publik: bool,
     pub g: String,
     pub berkas: Option<PathBuf>,
-    pub foto: Option<(ID2D1Bitmap, Mentah)>,
+    pub foto: Option<(Bitmap, Mentah)>,
     /// Lagu yang langsung dimasukkan ke playlist baru.
     pub lagu: Vec<Isi>,
 }

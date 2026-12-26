@@ -1,6 +1,6 @@
 // Halaman Settings, lompat cepat (Ctrl+K), salin dan tempel tautan lagu, gerak di daftar lewat keyboard, gulir otomatis, dan perintah dari terminal.
 use crate::app::*;
-use crate::data::sistem;
+use crate::data::{sistem, SISTEM};
 use crate::fitur::Bentuk;
 use crate::kanvas::*;
 use crate::tampilan::{id, isian_id, redup};
@@ -9,7 +9,6 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Instant;
-use windows::Win32::Graphics::Direct2D::ID2D1Bitmap;
 
 /// Gulir otomatis dengan klik roda mouse: titik awalnya dan daftar yang digerakkan.
 pub struct Luncur {
@@ -20,7 +19,7 @@ pub struct Luncur {
     jauh: bool,
 }
 pub struct Besar {
-    pub b: Option<ID2D1Bitmap>,
+    pub b: Option<Bitmap>,
     pub sejak: Instant,
     u: String,
 }
@@ -96,6 +95,7 @@ enum Kendali {
     Tombol(&'static str, Aksi),
     Kosong,
 }
+const IKUT: &str = if cfg!(windows) { "Match Windows" } else if cfg!(target_os = "macos") { "Match macOS" } else { "Match system" };
 struct Setel {
     n: String,
     k: String,
@@ -112,6 +112,13 @@ struct Tuju {
     f: Aksi,
 }
 
+pub const BANTUAN: &str = "Halofy is controlled with:
+  play-pause, play, pause, next, previous
+  seek <seconds>, seek -- -15, seek-to <seconds>
+  volume <0-100>, volume-up [n], volume-down [n], mute
+  shuffle [on|off|smart], repeat [off|context|track], like
+  play-uri <link>, play-search [--kind artist|album|playlist] <words>
+  now-playing [--raw], show, or a Spotify link to open it";
 impl App {
     // ---------- setelan ----------
     pub fn ya(&self, k: &str) -> bool {
@@ -176,10 +183,10 @@ impl App {
         let satu = |k: &'static str, l: &'static [&'static str]| Kendali::Pilihan((self.setelan[k].as_u64().unwrap_or(0) as usize).min(l.len() - 1), l, Rc::new(move |a: &mut App, i| a.atur_setelan(k, i)));
         let tombol = |t: &'static str, f: fn(&mut App)| Kendali::Tombol(t, Rc::new(f));
         let rupa = vec![
-            setel("Theme", "The lyrics screen always stays dark.", satu("tema", &["Dark", "Light", "Match Windows"])),
+            setel("Theme", "The lyrics screen always stays dark.", satu("tema", &["Dark", "Light", IKUT])),
             setel("Compact track list", "One line per song, without covers.", geser("padat")),
-            setel("Reduce motion", "Fewer animations and a still background.", satu("tenang", &["Match Windows", "On", "Off"])),
-            setel("Sound in the player bar", "Drawn behind the controls. Uses a bit more power.", satu("nada_bar", &["Off", "Bars", "Wave"])),
+            setel("Reduce motion", "Fewer animations and a still background.", satu("tenang", &[IKUT, "On", "Off"])),
+            setel("Sound in the player bar", if cfg!(target_os = "macos") { "Drawn behind the controls. On a Mac it moves gently, not with the actual sound." } else { "Drawn behind the controls. Uses a bit more power." }, satu("nada_bar", &["Off", "Bars", "Wave"])),
         ];
         let rak = self.rak().into_iter().map(|n| {
             setel(n, "", Kendali::Geser(self.rak_tampil(n), Rc::new(move |a: &mut App, y| {
@@ -193,7 +200,7 @@ impl App {
         }).collect();
         let mut main = vec![
             setel("Keep the computer awake while music plays", "The screen can still turn off.", geser("terjaga")),
-            setel("Volume per app and output device", "Opens the Windows sound settings.", tombol("Open", |_| luar::setelan_suara())),
+            setel("Volume per app and output device", "Opens the sound settings of your computer.", tombol("Open", |_| luar::setelan_suara())),
         ];
         if !soloist::nyala() {
             let y = crate::hemat::nyala();
@@ -203,9 +210,9 @@ impl App {
             }))))
         }
         let mulai = vec![
-            setel("Open Halofy when Windows starts", "In the tray, it stays out of sight until you click its icon.", Kendali::Pilihan(self.st.otomatis, &["Off", "Window", "In the tray"], Rc::new(|a: &mut App, i| {
+            setel(if cfg!(windows) { "Open Halofy when Windows starts" } else { "Open Halofy when you log in" }, "In the tray, it stays out of sight until you click its icon.", Kendali::Pilihan(self.st.otomatis, &["Off", "Window", "In the tray"], Rc::new(|a: &mut App, i| {
                 if !luar::atur_otomatis(i) {
-                    return a.kabari("Windows didn't allow this change");
+                    return a.kabari(format!("{SISTEM} didn't allow this change"));
                 }
                 a.st.otomatis = i;
                 if i == 2 && !a.ya("baki") {
@@ -249,7 +256,7 @@ impl App {
         ];
         let tentang = vec![
             setel("Keyboard shortcuts", "", tombol("View", |a| a.bantuan())),
-            setel(&format!("Halofy {}", env!("CARGO_PKG_VERSION")), if soloist::nyala() { "Music plays through Spotify's Soloist player." } else { "Music plays through the Spotify app on this computer." }, Kendali::Kosong),
+            setel(&format!("Halofy {}", env!("CARGO_PKG_VERSION")), if soloist::melihat() { "Browsing only. Playing music needs Spotify Premium." } else if soloist::nyala() { "Music plays through Spotify's Soloist player." } else { "Music plays through the Spotify app on this computer." }, Kendali::Kosong),
         ];
         vec![("Appearance", rupa), ("Playback", main), ("Startup", mulai), ("Shown on Home", rak), ("Storage", simpan), ("Help", tentang)]
     }

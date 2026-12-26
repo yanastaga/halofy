@@ -1,0 +1,46 @@
+name: Test
+on:
+  push:
+    branches: [lintas]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  uji:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, soloist: soloist_release_x86_64.tar.gz, hasil: Halofy-linux-x64.tar.gz }
+          - { os: ubuntu-22.04-arm, soloist: soloist_release_arm64.tar.gz, hasil: Halofy-linux-arm64.tar.gz }
+          - { os: macos-14, soloist: soloist_release_osx_arm64.tar.gz, hasil: Halofy-mac.zip }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy xvfb openbox imagemagick dbus-x11 libegl1 libgl1 libgl1-mesa-dri libxkbcommon-x11-0
+      # Soloist diunduh langsung dari Spotify, hanya untuk memeriksa tanda tangan dan umurnya.
+      - name: Tests
+        run: |
+          curl -fsSL https://soloist-builds.spotifycdn.com/${{ matrix.soloist }} -o "$RUNNER_TEMP/s.tgz"
+          HALO_ZIP="$RUNNER_TEMP/s.tgz" cargo test --locked
+      - name: Build
+        run: cargo run --locked --example rakit -- "$PWD/${{ matrix.hasil }}"
+      - name: Pictures
+        run: bash uji/potret.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.os }}
+          path: |
+            foto
+            ${{ matrix.hasil }}

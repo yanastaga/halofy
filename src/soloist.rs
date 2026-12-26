@@ -1,29 +1,21 @@
 // Soloist: pemutar resmi Spotify tanpa tampilan, jadi lagu bisa jalan tanpa aplikasi Spotify dan tanpa mesin web.
 // Programnya diunduh langsung dari Spotify, dinyalakan dan dimatikan bersama Halofy, dan disuruh lewat WebSocket di laptop ini saja.
 use crate::data::{agen, catat, kini as jam_kini, kunci, sistem, Data};
+use crate::penjaga::{asli, ikat, proses, PROGRAM, SUMBER};
 use crate::pusat::Pusat;
 use crate::{cover, jendela, masuk, spotify, web};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::TcpStream;
-use std::os::windows::io::AsRawHandle;
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use windows::core::PCWSTR;
-use windows::Win32::Foundation::{HANDLE, HWND};
-use windows::Win32::Security::Cryptography::{CertGetNameStringW, CERT_NAME_ATTR_TYPE};
-use windows::Win32::Security::WinTrust::*;
-use windows::Win32::System::JobObjects::*;
 
 /// Nama yang muncul di daftar perangkat Spotify.
 pub const ALAT: &str = "Halofy";
-const SUMBER: &str = "https://soloist-builds.spotifycdn.com/soloist_release_windows_x86_64.zip";
-const TANPA_JENDELA: u32 = 0x0800_0000;
 /// Soloist berhenti jalan 90 hari sesudah dibuat; diganti jauh sebelum itu.
 const GANTI: i64 = 60;
 
@@ -57,6 +49,9 @@ static K: Mutex<Option<Keadaan>> = Mutex::new(None);
 static NYALA: AtomicBool = AtomicBool::new(false);
 /// Berganti tiap Soloist dinyalakan atau dimatikan, jadi utas yang lama tahu harus berhenti.
 static JALAN: AtomicU32 = AtomicU32::new(0);
+/// Cuma melihat-lihat dan mencari: akunnya tidak bisa memutar lagu, jadi Soloist tidak dinyalakan sama sekali.
+static LIHAT: AtomicBool = AtomicBool::new(false);
+pub const PREMIUM: &str = "Playing music here needs Spotify Premium. You can still browse and search.";
 static HIDUP: AtomicBool = AtomicBool::new(false);
 /// Nomor giliran penjaga terakhir, ditambah satu; 0 berarti belum pernah.
 static PENJAGA: AtomicU32 = AtomicU32::new(0);
@@ -75,6 +70,12 @@ pub fn atur(y: bool) {
         let _ = t.send(String::new());
     }
 }
+pub fn melihat() -> bool {
+    LIHAT.load(Relaxed)
+}
+pub fn atur_lihat(y: bool) {
+    LIHAT.store(y, Relaxed)
+}
 pub fn keadaan() -> Keadaan {
     kunci(&K).clone().unwrap_or_default()
 }
@@ -84,6 +85,7 @@ fn ubah(f: impl FnOnce(&mut Keadaan)) {
         let _ = t.send(String::new());
     }
 }
+#[cfg(asli)]
 pub fn pid() -> Option<u32> {
     Some(PID.load(Relaxed)).filter(|p| *p != 0)
 }
@@ -93,7 +95,7 @@ fn rumah() -> PathBuf {
     d
 }
 fn program() -> PathBuf {
-    rumah().join("soloist.exe")
+    rumah().join(PROGRAM)
 }
 pub fn terpasang() -> bool {
     program().is_file()
@@ -101,18 +103,41 @@ pub fn terpasang() -> bool {
 pub fn ada_kunci() -> bool {
     rumah().join("berkunci").is_file()
 }
+pub fn lupa_kunci() {
+    let _ = std::fs::remove_file(rumah().join("berkunci"));
+}
 /// Dibaca sekali waktu program dibuka.
 pub fn siapkan() {
     let s = std::fs::read_to_string(sistem().join("setelan.json")).unwrap_or_default();
-    NYALA.store(serde_json::from_str::<Value>(&s).is_ok_and(|v| v["mesin"] == "soloist"), Relaxed);
+    let v: Value = serde_json::from_str(&s).unwrap_or_default();
+    // Di Mac dan Linux tidak ada pilihan lain.
+    NYALA.store(v["mesin"] == "soloist" || !cfg!(asli), Relaxed);
+    atur_lihat(v["lihat"] == true);
     if nyala() {
         mulai()
     }
 }
 
 // ---------- memasang ----------
-/// Ambil soloist.exe dari berkas zip.
-fn buka_zip(b: &[u8], nama: &str) -> Option<Vec<u8>> {
+/// Ambil satu berkas dari unduhannya: zip di Windows, tar.gz di Mac dan Linux.
+#[cfg(unix)]
+fn ambil_isi(b: &[u8], nama: &str) -> Option<Vec<u8>> {
+    let mut t = vec![];
+    flate2::read::GzDecoder::new(b).take(300_000_000).read_to_end(&mut t).ok()?;
+    let teks = |b: &[u8]| String::from_utf8_lossy(b.split(|c| *c == 0).next().unwrap_or(&[])).trim().to_string();
+    let mut i = 0;
+    while let Some(k) = t.get(i..i + 512).filter(|k| k[0] != 0) {
+        let n = usize::from_str_radix(&teks(&k[124..136]), 8).ok()?;
+        // Berkas biasa saja; tautan dan folder dilewati.
+        if [b'0', 0].contains(&k[156]) && teks(&k[..100]).rsplit('/').next() == Some(nama) {
+            return t.get(i + 512..i + 512 + n).map(|x| x.to_vec());
+        }
+        i += 512 + n.div_ceil(512) * 512
+    }
+    None
+}
+#[cfg(windows)]
+fn ambil_isi(b: &[u8], nama: &str) -> Option<Vec<u8>> {
     let u16_ = |i: usize| b.get(i..i + 2).map(|x| u16::from_le_bytes([x[0], x[1]]) as usize);
     let u32_ = |i: usize| b.get(i..i + 4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]) as usize);
     let akhir = b.windows(4).rposition(|x| x == b"PK\x05\x06")?;
@@ -140,39 +165,6 @@ fn buka_zip(b: &[u8], nama: &str) -> Option<Vec<u8>> {
     }
     None
 }
-/// Tanda tangan digitalnya sah menurut Windows, dan penandatangannya Spotify.
-fn asli(f: &Path) -> bool {
-    unsafe {
-        let n = windows::core::HSTRING::from(f.as_os_str());
-        let mut b = WINTRUST_FILE_INFO { cbStruct: size_of::<WINTRUST_FILE_INFO>() as u32, pcwszFilePath: PCWSTR(n.as_ptr()), ..Default::default() };
-        let mut d = WINTRUST_DATA {
-            cbStruct: size_of::<WINTRUST_DATA>() as u32,
-            dwUIChoice: WTD_UI_NONE,
-            fdwRevocationChecks: WTD_REVOKE_NONE,
-            dwUnionChoice: WTD_CHOICE_FILE,
-            Anonymous: WINTRUST_DATA_0 { pFile: &mut b },
-            dwStateAction: WTD_STATEACTION_VERIFY,
-            ..Default::default()
-        };
-        let mut g = WINTRUST_ACTION_GENERIC_VERIFY_V2;
-        let sah = WinVerifyTrust(HWND(-1isize as *mut _), &mut g, &mut d as *mut _ as *mut _) == 0;
-        let mut nama = String::new();
-        if sah {
-            let p = WTHelperProvDataFromStateData(d.hWVTStateData);
-            let s = if p.is_null() { std::ptr::null_mut() } else { WTHelperGetProvSignerFromChain(p, 0, false, 0) };
-            if !s.is_null() && (*s).csCertChain > 0 && !(*s).pasCertChain.is_null() {
-                let mut t = [0u16; 128];
-                // 2.5.4.10 = nama perusahaan di sertifikatnya.
-                let oid = windows::core::s!("2.5.4.10");
-                let k = CertGetNameStringW((*(*s).pasCertChain).pCert, CERT_NAME_ATTR_TYPE, 0, Some(oid.0 as *const _), Some(&mut t));
-                nama = String::from_utf16_lossy(&t[..(k as usize).saturating_sub(1)])
-            }
-        }
-        d.dwStateAction = WTD_STATEACTION_CLOSE;
-        WinVerifyTrust(HWND(-1isize as *mut _), &mut g, &mut d as *mut _ as *mut _);
-        nama == "Spotify AB"
-    }
-}
 /// Hari sejak 1970 dari tulisan 20261225.
 fn hari(s: &str) -> Option<i64> {
     let n: i64 = s.parse().ok().filter(|_| s.len() == 8)?;
@@ -182,7 +174,7 @@ fn hari(s: &str) -> Option<i64> {
 }
 /// Umur program dalam hari, dibaca dari `--version`: "soloist 2.1.1.15 build 1798200080 (20261225) ...".
 fn umur(f: &Path) -> Option<i64> {
-    let o = Command::new(f).arg("--version").stdin(Stdio::null()).stderr(Stdio::null()).creation_flags(TANPA_JENDELA).output().ok()?;
+    let o = proses(f).arg("--version").stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
     let t = String::from_utf8_lossy(&o.stdout).into_owned();
     let h = t.split('(').find_map(|x| hari(x.split(')').next()?))?;
     Some(jam_kini() / 86_400_000 - h)
@@ -203,9 +195,11 @@ pub fn pasang() -> Result<(), String> {
     pasang_dari(&b).map_err(gagal)
 }
 fn pasang_dari(b: &[u8]) -> Result<(), String> {
-    let isi = buka_zip(b, "soloist.exe").ok_or("zip rusak")?;
-    let (baru, tujuan) = (rumah().join("baru.exe"), program());
+    let isi = ambil_isi(b, PROGRAM).ok_or("unduhan rusak")?;
+    let (baru, tujuan) = (rumah().join(format!("baru-{PROGRAM}")), program());
     std::fs::write(&baru, isi).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    std::fs::set_permissions(&baru, std::os::unix::fs::PermissionsExt::from_mode(0o700)).map_err(|e| e.to_string())?;
     let r = if !asli(&baru) {
         Err("tanda tangannya bukan dari Spotify".to_string())
     } else if umur(&baru).is_none() {
@@ -216,7 +210,7 @@ fn pasang_dari(b: &[u8]) -> Result<(), String> {
     if r.is_err() {
         let _ = std::fs::remove_file(&baru);
     }
-    if let Some(l) = buka_zip(b, "THIRD_PARTY_LICENSES.txt") {
+    if let Some(l) = ambil_isi(b, "THIRD_PARTY_LICENSES.txt") {
         let _ = std::fs::write(rumah().join("THIRD_PARTY_LICENSES.txt"), l);
     }
     r
@@ -228,7 +222,7 @@ pub fn simpan_kunci(k: &str) -> Result<(), String> {
     }
     berhenti();
     let jalan = || -> std::io::Result<bool> {
-        let mut p = Command::new(program()).args(["setup-api-key", "--data-dir"]).arg(rumah().join("data")).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(TANPA_JENDELA).spawn()?;
+        let mut p = proses(program()).args(["setup-api-key", "--data-dir"]).arg(rumah().join("data")).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
         if let Some(mut i) = p.stdin.take() {
             i.write_all(format!("{k}\n").as_bytes())?
         }
@@ -255,21 +249,6 @@ pub fn keluar() {
 }
 
 // ---------- menjalankan ----------
-/// Wadah proses: kalau Halofy tertutup dengan cara apa pun, Soloist ikut berhenti.
-fn ikat(p: &Child) {
-    static WADAH: Mutex<isize> = Mutex::new(0);
-    let mut g = kunci(&WADAH);
-    unsafe {
-        if *g == 0 {
-            let Ok(j) = CreateJobObjectW(None, PCWSTR::null()) else { return };
-            let mut i = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-            i.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            let _ = SetInformationJobObject(j, JobObjectExtendedLimitInformation, &i as *const _ as *const _, size_of_val(&i) as u32);
-            *g = j.0 as isize
-        }
-        let _ = AssignProcessToJobObject(HANDLE(*g as *mut _), HANDLE(p.as_raw_handle()));
-    }
-}
 fn volume_lama() -> u8 {
     std::fs::read_to_string(rumah().join("volume")).ok().and_then(|x| x.trim().parse().ok()).filter(|v| *v <= 100).unwrap_or(70)
 }
@@ -285,6 +264,10 @@ pub fn berhenti() {
 }
 /// Nyalakan Soloist dan jaga supaya tetap jalan.
 pub fn mulai() {
+    // Tanpa kunci, Soloist tidak akan bisa apa-apa.
+    if melihat() || !ada_kunci() && !cfg!(feature = "uji") {
+        return;
+    }
     let no = JALAN.load(Relaxed);
     // Yang dicegah cuma dua kali dinyalakan. Yang lama masih menutup diri: yang baru menunggu gilirannya.
     if PENJAGA.swap(no + 1, Relaxed) == no + 1 {
@@ -352,7 +335,7 @@ fn sekali(batal: &dyn Fn() -> bool) -> Result<(), Option<i32>> {
     }
     // Yang dicetak Soloist disimpan di laptop ini saja, ditimpa tiap kali dinyalakan.
     let log = std::fs::File::create(d.join("soloist.log")).map_err(|_| None)?;
-    let mut p = Command::new(program())
+    let mut p = proses(program())
         .args(["--device-name", ALAT, "--ws", "127.0.0.1:0", "--cache-size", "500", "--initial-volume", &volume_lama().to_string(), "--data-dir"])
         .arg(d.join("data"))
         .arg("--cache-dir")
@@ -360,7 +343,6 @@ fn sekali(batal: &dyn Fn() -> bool) -> Result<(), Option<i32>> {
         .stdin(Stdio::null())
         .stdout(log.try_clone().map_or(Stdio::null(), Stdio::from))
         .stderr(Stdio::from(log))
-        .creation_flags(TANPA_JENDELA)
         .spawn()
         .map_err(|e| {
             catat(format!("Soloist gagal dibuka: {e}"));
@@ -554,9 +536,15 @@ fn tanya(v: &Value, harap: &str) -> Result<Value, String> {
 }
 const BELUM: &str = "Halofy isn't connected to Spotify yet. Choose Set up player in your profile menu.";
 pub fn perintah(v: Value) -> Result<Value, String> {
+    if melihat() {
+        return Err(PREMIUM.into());
+    }
     tanya(&v, "")
 }
 pub fn siap() -> Result<(), String> {
+    if melihat() {
+        return Err(PREMIUM.into());
+    }
     let k = keadaan();
     if k.masuk {
         return Ok(());
@@ -689,6 +677,9 @@ pub fn lupa_alat() {
 }
 /// Nomor alat Halofy di akun ini; sesudah dinyalakan butuh beberapa detik sampai Spotify mengenalnya.
 pub fn cari_alat() -> Result<String, String> {
+    if melihat() {
+        return Err(PREMIUM.into());
+    }
     if let Some(n) = nomor_alat() {
         return Ok(n);
     }
@@ -902,13 +893,13 @@ mod tes {
         let b = std::fs::read(f).unwrap();
         pasang_dari(&b).unwrap();
         assert!(asli(&program()) && umur(&program()).is_some_and(|u| (-1..90).contains(&u)));
-        assert!(!asli(&std::env::current_exe().unwrap()));
-        // Diubah satu huruf saja sudah ditolak.
+        assert!(cfg!(target_os = "linux") || !asli(&std::env::current_exe().unwrap()));
+        // Diubah satu huruf saja sudah ditolak. Di Linux Spotify tidak menandatangani programnya.
         let mut r = std::fs::read(program()).unwrap();
         r[100_000] ^= 1;
         let p = rumah().join("rusak.exe");
         std::fs::write(&p, r).unwrap();
-        assert!(!asli(&p));
+        assert!(cfg!(target_os = "linux") || !asli(&p));
         let _ = std::fs::remove_file(p);
         assert!(simpan_kunci("kunci spasi").is_err() && simpan_kunci("bukan-kunci-sungguhan").is_ok() && ada_kunci());
         keluar();

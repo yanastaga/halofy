@@ -1,5 +1,6 @@
 // Menggambar semua yang terlihat di jendela Halofy, sekaligus mencatat bagian mana yang bisa ditekan.
 use crate::app::*;
+use crate::data::waktu;
 use crate::fitur::Bentuk;
 use crate::gambar;
 use crate::ikon;
@@ -10,14 +11,13 @@ use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::Instant;
-use windows::Foundation::Numerics::Matrix3x2;
-use windows::Win32::Graphics::Direct2D::{ID2D1Bitmap, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR};
 
 pub fn redup() -> Warna {
     putih(0.72)
 }
 const JARAK: f32 = 10.0;
 const ATAS: f32 = 60.0;
+const TOMBOL_MAC: bool = cfg!(target_os = "macos");
 const BAR: f32 = 84.0;
 const GENRE: [&str; 24] = [
     "Pop", "Hip Hop", "R&B", "Trap Soul", "Indie", "Rock", "Lo-fi", "Jazz", "Soul", "K-Pop", "Dangdut", "Indonesian Pop", "Koplo", "Electronic", "Acoustic", "Classical", "Metal", "Reggae", "Chill", "Focus", "Workout", "Sleep", "Travel", "Sad",
@@ -55,8 +55,8 @@ fn w3(k: [f32; 3], a: f32) -> Warna {
     Warna { r: k[0], g: k[1], b: k[2], a }
 }
 fn jam_sekarang() -> (u16, u16, u16) {
-    let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
-    (t.wHour, t.wDay, t.wDayOfWeek)
+    let t = waktu();
+    (t.jam, t.tgl, t.hari)
 }
 
 impl App {
@@ -148,7 +148,7 @@ impl App {
 
     // ---------- satu gambar penuh ----------
     /// Benar kalau masih ada yang bergerak dan perlu digambar lagi segera.
-    pub fn gambar(&mut self) -> windows::core::Result<bool> {
+    pub fn gambar(&mut self) -> Hasil<bool> {
         self.ke = self.ke.wrapping_add(1);
         self.dt_asli = self.terakhir.elapsed().as_secs_f32().min(0.1);
         // Gerakan yang baru mulai tidak boleh langsung melompat sejauh jeda sejak gambar sebelumnya.
@@ -220,7 +220,7 @@ impl App {
         self.rumah && !tip && self.opsi.is_none() && self.dialog.is_none() && self.kabar.is_none() && self.seret.is_none() && self.tarik.is_none() && self.st.besar.is_none() && self.st.luncur.is_none()
     }
     /// Hanya kotak lirik di panel kanan dan judul yang bergeser di bar, di atas gambar penuh sebelumnya. Jauh lebih ringan untuk kartu grafis.
-    pub fn gambar_sebagian(&mut self) -> windows::core::Result<bool> {
+    pub fn gambar_sebagian(&mut self) -> Hasil<bool> {
         (self.gerak, self.gerak_tinggi) = (false, false);
         self.dt = 0.012;
         self.tadi_sebagian = true;
@@ -293,41 +293,36 @@ impl App {
         let ketuk = self.gerakkan(id("ketuk"), v, 7.0);
         let Some((rt, _, kapan)) = &mut self.alas else { return };
         *kapan = Instant::now();
-        let rt = rt.clone();
-        unsafe { rt.BeginDraw() };
-        let pindah = |m: Matrix3x2| unsafe { rt.SetTransform(&m) };
-        let gambar = |b: &ID2D1Bitmap, q: Kotak, a: f32| unsafe { rt.DrawBitmap(b, Some(&q.r()), a, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None) };
-        let satu = |l: &LatarLayar, a: f32| {
+        let satu = |tempel: &dyn Fn(Matriks, &Bitmap, Kotak, f32), l: &LatarLayar, a: f32| {
             let s = (w * w + h * h).sqrt() * (1.12 + ketuk * 0.03);
             let putar = |r: f32, sx: f32, sy: f32, x: f32, y: f32| {
                 let (c, d) = (r.cos(), r.sin());
-                Matrix3x2 { M11: c * sx, M12: d * sx, M21: -d * sy, M22: c * sy, M31: x, M32: y }
+                Matriks { M11: c * sx, M12: d * sx, M21: -d * sy, M22: c * sy, M31: x, M32: y }
             };
-            pindah(putar(t * 0.05, 1.0, 1.0, w / 2.0, h / 2.0));
-            gambar(&l.buram, kotak(-s / 2.0, -s / 2.0, s, s), a);
+            tempel(putar(t * 0.05, 1.0, 1.0, w / 2.0, h / 2.0), &l.buram, kotak(-s / 2.0, -s / 2.0, s, s), a);
             for (j, (b, o)) in l.awan.iter().zip(ALIR).enumerate() {
                 let [x, y, ax, ay, u, v, r, f] = o;
                 let r = r * w.max(h * 1.2) * (1.0 + ketuk * 0.06);
-                pindah(putar(f + t * 0.06 * if j % 2 == 1 { -1.0 } else { 1.0 }, 1.15, 0.8, w * (x + ax * (t * u + f).sin()), h * (y + ay * (t * v + f * 1.7).cos())));
-                gambar(b, kotak(-r, -r, r * 2.0, r * 2.0), a * 0.9)
+                let m = putar(f + t * 0.06 * if j % 2 == 1 { -1.0 } else { 1.0 }, 1.15, 0.8, w * (x + ax * (t * u + f).sin()), h * (y + ay * (t * v + f * 1.7).cos()));
+                tempel(m, b, kotak(-r, -r, r * 2.0, r * 2.0), a * 0.9)
             }
         };
-        unsafe { rt.Clear(Some(&warna(18, 12, 24, 1.0))) };
-        if let Some(l) = self.latar_lama.as_ref().filter(|_| a < 1.0) {
-            satu(l, 1.0)
-        }
-        if let Some(l) = &self.latar {
-            satu(l, a)
-        }
-        let _ = unsafe { rt.EndDraw(None, None) };
+        self.k.isi_kecil(rt, warna(18, 12, 24, 1.0), |tempel| {
+            if let Some(l) = self.latar_lama.as_ref().filter(|_| a < 1.0) {
+                satu(tempel, l, 1.0)
+            }
+            if let Some(l) = &self.latar {
+                satu(tempel, l, a)
+            }
+        });
         if a >= 1.0 {
             self.latar_lama = None
         }
         self.alas_tempel()
     }
     fn alas_tempel(&self) {
-        if let Some(b) = self.alas.as_ref().and_then(|a| unsafe { a.0.GetBitmap() }.ok()) {
-            self.k.gambar(&b, kotak(0.0, 0.0, self.w, self.t), 0.0, 1.0)
+        if let Some(a) = &self.alas {
+            self.k.tempel_kecil(&a.0, kotak(0.0, 0.0, self.w, self.t))
         }
     }
     /// Jam latar: jalan terus, melambat saat dijeda.
@@ -370,13 +365,15 @@ impl App {
 
     fn garis_atas(&mut self) {
         let c = ATAS / 2.0;
+        // Di Mac tiga tombol jendelanya ada di kiri atas, di Windows dan Linux di kanan.
+        let kr = if TOMBOL_MAC && !self.penuh { 66.0 } else { 0.0 };
         if let Some(b) = self.ikon.clone() {
-            self.k.gambar(&b, kotak(20.0, c - 15.0, 30.0, 30.0), 9.0, 1.0)
+            self.k.gambar(&b, kotak(kr + 20.0, c - 15.0, 30.0, 30.0), 9.0, 1.0)
         }
         let luas = self.w > 900.0;
-        let mut x = 60.0;
+        let mut x = kr + 60.0;
         if luas {
-            x += self.k.tulis("Halofy", gaya(17.0, 800), 60.0, c - 11.0, 140.0, putih(1.0)).0 + 12.0
+            x += self.k.tulis("Halofy", gaya(17.0, 800), x, c - 11.0, 140.0, putih(1.0)).0 + 12.0
         }
         let (m, j) = (self.di > 0, self.di + 1 < self.hal.len());
         self.tombol_ikon(ikon::MUNDUR, x + 19.0, c, 19.0, 21.0, putih(if m { 1.0 } else { 0.3 }), "Go back", |a| {
@@ -414,7 +411,7 @@ impl App {
         // Kanan: profil. Tetap ada waktu akunnya belum diketahui, karena menu untuk login lagi ada di sini.
         {
             let o = self.orang.clone();
-            let q = kotak(self.w - if self.penuh { 64.0 } else { 196.0 }, c - 22.0, 44.0, 44.0);
+            let q = kotak(self.w - if self.penuh || TOMBOL_MAC { 64.0 } else { 196.0 }, c - 22.0, 44.0, 44.0);
             let i = id("akun");
             let buka = self.opsi.as_ref().is_some_and(|x| x.pemilik == i);
             let s = self.tekan(q, i, o.as_ref().map_or("Account", |o| &o.n), move |a| a.menu_akun(q, i));
@@ -481,8 +478,7 @@ impl App {
         let t = i.teks();
         let l = self.k.susun(&t, g, q.w);
         let ke = |n: usize| i.t[..n].iter().map(|c| c.len_utf16()).sum::<usize>() as u32;
-        let (mut kx, mut ky, mut m) = (0.0, 0.0, Default::default());
-        let _ = unsafe { l.l.HitTestTextPosition(ke(i.k), false, &mut kx, &mut ky, &mut m) };
+        let (kx, ky) = l.letak(ke(i.k));
         let tb = u * g.tinggi;
         let geser = (ky + tb - q.h).max(0.0);
         let on = self.fokus == Fokus::Ket;
@@ -493,12 +489,8 @@ impl App {
                 self.k.tulis(kosong, g, q.x, q.y, q.w, putih(0.6));
             }
             if on && a != b {
-                let mut l2 = [windows::Win32::Graphics::DirectWrite::DWRITE_HIT_TEST_METRICS::default(); 24];
-                let mut n = 0;
-                if unsafe { l.l.HitTestTextRange(ke(a), ke(b) - ke(a), 0.0, 0.0, Some(&mut l2), &mut n) }.is_ok() {
-                    for m in &l2[..n as usize] {
-                        self.k.bulat(kotak(q.x + m.left, q.y + m.top - geser, m.width, m.height), 3.0, putih(0.3))
-                    }
+                for m in l.daerah(ke(a), ke(b)) {
+                    self.k.bulat(kotak(q.x + m.x, q.y + m.y - geser, m.w, m.h), 3.0, putih(0.3))
                 }
             }
             self.k.tulis(&t, g, q.x, q.y - geser, q.w, putih(1.0));
@@ -515,9 +507,8 @@ impl App {
         if f == Fokus::Ket {
             let Some(Dialog { bentuk: Bentuk::Rincian(r), .. }) = &mut self.dialog else { return };
             let l = self.k.susun(&r.ket.teks(), gaya(15.0, 500).baris(0).tinggi(1.38), q.w - 32.0);
-            let (mut ujung, mut di, mut m) = (Default::default(), Default::default(), Default::default());
-            if unsafe { l.l.HitTestPoint(x - q.x - 16.0, ky - q.y - 12.0, &mut ujung, &mut di, &mut m) }.is_ok() {
-                let n = m.textPosition as usize + if ujung.as_bool() { m.length as usize } else { 0 };
+            if let Some(n) = l.dekat(x - q.x - 16.0, ky - q.y - 12.0) {
+                let n = n as usize;
                 let mut u = 0;
                 let k = r.ket.t.iter().take_while(|c| {
                     u += c.len_utf16();
@@ -2401,7 +2392,7 @@ impl App {
 
     // ---------- lapisan paling atas ----------
     fn tombol_jendela(&mut self) {
-        if self.penuh || self.diam() {
+        if self.penuh || self.diam() || TOMBOL_MAC {
             return;
         }
         for (i, (n, c)) in [("Minimize", "kecil"), (if self.besar { "Restore" } else { "Maximize" }, "besar"), ("Close", "tutup")].into_iter().enumerate() {
@@ -2551,7 +2542,7 @@ impl App {
         if let (true, Some(p)) = (o.orang, self.orang.clone()) {
             self.wajah(&p, kotak(q.x + 17.0, by + 9.0, 48.0, 48.0));
             self.k.tulis(&p.n, gaya(17.0, 800), q.x + 78.0, by + 12.0, w - 92.0, putih(a));
-            self.k.tulis(if p.premium { "Spotify Premium" } else { "Spotify Free" }, gaya(13.5, 500), q.x + 78.0, by + 35.0, w - 92.0, putih(0.72 * a));
+            self.k.tulis(if crate::soloist::melihat() { "Browsing only" } else if p.premium { "Spotify Premium" } else { "Spotify Free" }, gaya(13.5, 500), q.x + 78.0, by + 35.0, w - 92.0, putih(0.72 * a));
             self.k.bulat(kotak(q.x + 14.0, by + 69.0, w - 28.0, 1.0), 0.0, putih(0.12 * a));
             by += kepala
         } else if o.cari {

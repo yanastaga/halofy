@@ -1,5 +1,6 @@
 // Login akun Spotify lewat browser, dengan cara resmi (Authorization Code + PKCE).
 // Sandinya diketik di situs Spotify sendiri; yang sampai ke sini cuma izin yang bisa dicabut kapan saja.
+use crate::brankas::{kunci_akun, sha256};
 use crate::data::{agen, catat, kini, kunci, sandi, simpan, sistem};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
@@ -8,9 +9,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use windows::core::PCWSTR;
-use windows::Win32::Foundation::{LocalFree, HLOCAL};
-use windows::Win32::Security::Cryptography::*;
 
 /// Alamat yang harus didaftarkan user di dashboard Spotify.
 pub const ALAMAT: &str = "http://127.0.0.1:8989/login";
@@ -29,18 +27,11 @@ pub fn buka(u: &str) {
     #[cfg(feature = "uji")]
     return println!("buka {u}");
     #[cfg(not(feature = "uji"))]
-    unsafe {
-        use windows::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
-        ShellExecuteW(None, PCWSTR::null(), &windows::core::HSTRING::from(u), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
-    }
+    crate::luar::buka_web(u)
 }
 
 // ---------- alat kecil ----------
-pub fn acak(n: usize) -> Vec<u8> {
-    let mut b = vec![0u8; n];
-    let _ = unsafe { BCryptGenRandom(None, &mut b, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
-    b
-}
+pub use crate::brankas::acak;
 pub fn base64(b: &[u8], url: bool) -> String {
     let a: &[u8; 64] = if url { b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" } else { b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" };
     let mut o = String::with_capacity(b.len() * 4 / 3 + 4);
@@ -56,27 +47,6 @@ pub fn base64(b: &[u8], url: bool) -> String {
     }
     o
 }
-fn sha256(b: &[u8]) -> [u8; 32] {
-    let mut o = [0u8; 32];
-    let _ = unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, b, &mut o) };
-    o
-}
-/// Dikunci dengan akun Windows ini, jadi berkasnya tidak berguna kalau disalin ke laptop lain.
-fn kunci_windows(b: &[u8], tutup: bool) -> Option<Vec<u8>> {
-    unsafe {
-        let i = CRYPT_INTEGER_BLOB { cbData: b.len() as u32, pbData: b.as_ptr() as *mut u8 };
-        let mut o = CRYPT_INTEGER_BLOB::default();
-        if tutup {
-            CryptProtectData(&i, PCWSTR::null(), None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut o).ok()?
-        } else {
-            CryptUnprotectData(&i, None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut o).ok()?
-        }
-        let v = std::slice::from_raw_parts(o.pbData, o.cbData as usize).to_vec();
-        let _ = LocalFree(HLOCAL(o.pbData as *mut _));
-        Some(v)
-    }
-}
-
 // ---------- izin yang tersimpan ----------
 #[derive(Default, Clone)]
 struct Izin {
@@ -92,12 +62,12 @@ fn berkas() -> PathBuf {
     sistem().join("akun.dat")
 }
 fn baca() -> Izin {
-    let v: Value = std::fs::read(berkas()).ok().and_then(|b| kunci_windows(&b, false)).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let v: Value = std::fs::read(berkas()).ok().and_then(|b| kunci_akun(&b, false)).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     let t = |k: &str| v[k].as_str().unwrap_or("").to_string();
     Izin { klien: t("klien"), segar: t("segar"), ..Default::default() }
 }
 fn tulis(i: &Izin) {
-    let r = kunci_windows(json!({"klien": i.klien, "segar": i.segar}).to_string().as_bytes(), true).ok_or(String::from("enkripsi gagal")).and_then(|b| simpan(&berkas(), b).map_err(|e| e.to_string()));
+    let r = kunci_akun(json!({"klien": i.klien, "segar": i.segar}).to_string().as_bytes(), true).ok_or(String::from("enkripsi gagal")).and_then(|b| simpan(&berkas(), b).map_err(|e| e.to_string()));
     if let Err(e) = r {
         catat(format!("akun tidak tersimpan: {e}"))
     }
@@ -216,7 +186,7 @@ pub fn masuk(klien: &str) -> Result<(), String> {
     }
     let no = NOMOR.fetch_add(1, Relaxed) + 1;
     // Spotify membolehkan nomor pintu lain selama alamatnya 127.0.0.1 dan ujungnya sama.
-    let l = TcpListener::bind("127.0.0.1:8989").or_else(|_| TcpListener::bind("127.0.0.1:0")).map_err(|_| "Halofy couldn't wait for Spotify's answer. Restart your laptop and try again.".to_string())?;
+    let l = TcpListener::bind("127.0.0.1:8989").or_else(|_| TcpListener::bind("127.0.0.1:0")).map_err(|_| "Halofy couldn't wait for Spotify's answer. Restart your computer and try again.".to_string())?;
     let _ = l.set_nonblocking(true);
     let balik = format!("http://127.0.0.1:{}/login", l.local_addr().map_or(8989, |a| a.port()));
     let (rahasia, state) = (base64(&acak(48), true), base64(&acak(18), true));
@@ -282,8 +252,9 @@ mod tes {
         assert_eq!((base64(b"ab", false), base64(b"a", false), base64(b"abc", false)), ("YWI=".into(), "YQ==".into(), "YWJj".into()));
         assert_ne!(acak(16), acak(16));
         let r = b"rahasia";
-        let k = kunci_windows(r, true).unwrap();
-        assert!(!k.windows(7).any(|w| w == r) && kunci_windows(&k, false).unwrap() == r);
+        let k = kunci_akun(r, true).unwrap();
+        // Di Mac dan Linux berkasnya dijaga izin folder, bukan dikunci.
+        assert!((cfg!(unix) || !k.windows(7).any(|w| w == r)) && kunci_akun(&k, false).unwrap() == r);
         assert_eq!(urai("GET /login?code=A1&state=B2 HTTP/1.1\r\n"), Some(("A1".into(), "B2".into(), String::new())));
         assert_eq!(urai("GET /favicon.ico HTTP/1.1"), None);
     }

@@ -393,6 +393,8 @@ fn lukis(h: HWND) {
             Some(500)
         }
     });
+    #[cfg(feature = "uji")]
+    crate::data::irama(sebagian, mulai.elapsed());
     if let Some(n) = r.flatten() {
         BERIKUT.set(Some(mulai + Duration::from_millis(n)))
     }

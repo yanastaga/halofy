@@ -4,6 +4,8 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+#[cfg(feature = "uji")]
+use std::time::Instant;
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Data {
@@ -68,7 +70,24 @@ pub fn kunci<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Folder tempat Halofy.exe berada; file .lrc sendiri bisa ditaruh di sini.
+/// Nama sistemnya, untuk tulisan di setelan.
+pub const SISTEM: &str = if cfg!(windows) { "Windows" } else if cfg!(target_os = "macos") { "macOS" } else { "your system" };
+/// Folder rumah Halofy; file .lrc sendiri bisa ditaruh di sini. Di Windows sefolder dengan Halofy.exe, di Mac dan Linux di folder data user.
+#[cfg(unix)]
+pub fn folder() -> PathBuf {
+    use std::os::unix::fs::DirBuilderExt;
+    static F: OnceLock<PathBuf> = OnceLock::new();
+    F.get_or_init(|| {
+        let rumah = std::env::home_dir().unwrap_or_default();
+        let d = if cfg!(target_os = "macos") { rumah.join("Library/Application Support/Halofy") } else { std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| rumah.join(".local/share")).join("halofy") };
+        // Izin akun Spotify disimpan di sini, jadi pemilik akun lain di komputer ini tidak boleh membacanya.
+        let _ = std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&d);
+        let _ = std::fs::set_permissions(&d, std::os::unix::fs::PermissionsExt::from_mode(0o700));
+        d
+    })
+    .clone()
+}
+#[cfg(windows)]
 pub fn folder() -> PathBuf {
     std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_default()
 }
@@ -89,9 +108,30 @@ pub fn simpan(f: &std::path::Path, b: impl AsRef<[u8]>) -> std::io::Result<()> {
     let r = std::fs::File::create(&n).and_then(|mut x| x.write_all(b.as_ref()).and_then(|_| x.sync_all())).and_then(|_| std::fs::rename(&n, f));
     r.inspect_err(|_| drop(std::fs::remove_file(&n)))
 }
-pub fn jam() -> String {
+/// Jam dan tanggal di laptop ini. Hari 0 = Minggu.
+pub struct Waktu {
+    pub tahun: u16,
+    pub bulan: u16,
+    pub tgl: u16,
+    pub hari: u16,
+    pub jam: u16,
+    pub menit: u16,
+    pub detik: u16,
+}
+#[cfg(windows)]
+pub fn waktu() -> Waktu {
     let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
-    format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
+    Waktu { tahun: t.wYear, bulan: t.wMonth, tgl: t.wDay, hari: t.wDayOfWeek, jam: t.wHour, menit: t.wMinute, detik: t.wSecond }
+}
+#[cfg(unix)]
+pub fn waktu() -> Waktu {
+    let (n, mut t) = ((kini() / 1000) as libc::time_t, unsafe { std::mem::zeroed::<libc::tm>() });
+    unsafe { libc::localtime_r(&n, &mut t) };
+    Waktu { tahun: (t.tm_year + 1900) as u16, bulan: t.tm_mon as u16 + 1, tgl: t.tm_mday as u16, hari: t.tm_wday as u16, jam: t.tm_hour as u16, menit: t.tm_min as u16, detik: t.tm_sec as u16 }
+}
+pub fn jam() -> String {
+    let t = waktu();
+    format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", t.tahun, t.bulan, t.tgl, t.jam, t.menit, t.detik)
 }
 pub fn catat(e: impl std::fmt::Display) {
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(sistem().join("error.log")) {
@@ -159,9 +199,11 @@ impl<V: Clone> Simpanan<V> {
 pub fn agen() -> &'static ureq::Agent {
     static A: OnceLock<ureq::Agent> = OnceLock::new();
     A.get_or_init(|| {
-        let mut b = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(8)).max_idle_connections_per_host(6).user_agent("halofy v4 (personal desktop music visualizer)");
+        let b = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(8)).max_idle_connections_per_host(6).user_agent("halofy v4 (personal desktop music visualizer)");
+        // Di Linux dipakai rustls, supaya tidak bergantung versi OpenSSL tiap distro.
+        #[cfg(not(target_os = "linux"))]
         match native_tls::TlsConnector::new() {
-            Ok(t) => b = b.tls_connector(Arc::new(t)),
+            Ok(t) => return b.tls_connector(Arc::new(t)).build(),
             Err(e) => catat(format!("TLS: {e}")),
         }
         b.build()
@@ -169,4 +211,22 @@ pub fn agen() -> &'static ureq::Agent {
 }
 pub fn sandi(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+/// Hanya untuk pengujian: berapa gambar per detik dan berapa lama membuatnya.
+#[cfg(feature = "uji")]
+pub fn irama(sebagian: bool, d: std::time::Duration) {
+    static N: Mutex<Option<(Instant, [u32; 2], [f32; 2])>> = Mutex::new(None);
+    if std::env::var_os("HALO_UJI_IRAMA").is_none() {
+        return;
+    }
+    let mut g = kunci(&N);
+    let (t, n, w) = g.get_or_insert((Instant::now(), [0; 2], [0.0; 2]));
+    n[sebagian as usize] += 1;
+    w[sebagian as usize] += d.as_secs_f32() * 1000.0;
+    if t.elapsed().as_secs() >= 2 {
+        let s = t.elapsed().as_secs_f32();
+        println!("irama: penuh {:.0}/dtk {:.2} ms, sebagian {:.0}/dtk {:.2} ms", n[0] as f32 / s, w[0] / n[0].max(1) as f32, n[1] as f32 / s, w[1] / n[1].max(1) as f32);
+        *g = None
+    }
 }

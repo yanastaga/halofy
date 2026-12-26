@@ -1,7 +1,7 @@
 [package]
 name = "halofy"
 version = "4.6.1"
-description = "A glass music player for Spotify Premium on Windows, in pure Rust"
+description = "A glass music player for Spotify Premium on Windows, Mac and Linux, in pure Rust"
 license = "MIT"
 repository = "https://github.com/yanastaga/halofy"
 readme = "README.md"
@@ -10,20 +10,32 @@ edition = "2021"
 
 [features]
 uji = [] # hanya untuk pengujian
+# Tampilan Mac dan Linux, dicoba di Windows.
+lintas = ["dep:femtovg", "dep:glutin", "dep:glutin-winit", "dep:image", "dep:memmap2", "dep:raw-window-handle", "dep:winit"]
 
 [dependencies]
 flate2 = "1"
 md5 = "0.7"
-# Dua versi ini sengaja dikunci: yang lebih baru butuh alat tambahan (assembler) saat dikompilasi.
-native-tls = "=0.2.14"
-schannel = "=0.1.27"
 regex = "1"
 serde_json = "1"
 unicode-normalization = "0.1"
-ureq = { version = "2", default-features = false, features = ["native-tls", "gzip"] }
-windows-core = "0.58"
+ureq = { version = "2", default-features = false, features = ["gzip"] }
 
-[dependencies.windows]
+[target.'cfg(windows)'.dependencies]
+# Dua versi ini sengaja dikunci: yang lebih baru butuh alat tambahan (assembler) saat dikompilasi.
+native-tls = "=0.2.14"
+schannel = "=0.1.27"
+ureq = { version = "2", default-features = false, features = ["native-tls"] }
+windows-core = "0.58"
+femtovg = { version = "0.29", default-features = false, features = ["textlayout", "swash"], optional = true }
+glutin = { version = "0.32", default-features = false, features = ["wgl"], optional = true }
+glutin-winit = { version = "0.5", default-features = false, features = ["wgl"], optional = true }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"], optional = true }
+memmap2 = { version = "0.9", optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+winit = { version = "0.30", default-features = false, features = ["rwh_06"], optional = true }
+
+[target.'cfg(windows)'.dependencies.windows]
 version = "0.58"
 features = [
   "implement", "Foundation", "Foundation_Collections", "Foundation_Numerics", "Media", "Media_Control", "Networking_Connectivity", "Storage_Streams",
@@ -33,6 +45,35 @@ features = [
   "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_HiDpi",
   "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging",
 ]
+
+[target.'cfg(unix)'.dependencies]
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+femtovg = { version = "0.29", default-features = false, features = ["textlayout", "swash"] }
+glutin = "0.32"
+glutin-winit = "0.5"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
+libc = "0.2"
+memmap2 = "0.9"
+raw-window-handle = "0.6"
+sha2 = "0.10"
+winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# rustls supaya satu berkas jalan di semua distro, tidak bergantung versi OpenSSL-nya.
+ureq = { version = "2", default-features = false, features = ["tls"] }
+ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
+x11rb = "0.13"
+zbus = "5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+native-tls = "0.2"
+ureq = { version = "2", default-features = false, features = ["native-tls"] }
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
+objc2-media-player = "0.3"
+tray-icon = { version = "0.24", default-features = false }
 
 [profile.release]
 opt-level = 2

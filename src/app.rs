@@ -2,7 +2,7 @@
 use crate::data::{catat, kini, kunci, simpan, sistem, Data};
 use crate::fitur::{Bentuk, Sela};
 use crate::gambar::{self, Kumpulan};
-use crate::kanvas::{Kanvas, Kotak, Mentah};
+use crate::kanvas::{Bitmap, Kanvas, Kecil, Kotak, Mentah};
 use crate::lirikan::{self, Letak, Lirikan};
 use crate::pusat::Pusat;
 use crate::{cari, jendela, lirik, soloist};
@@ -13,7 +13,6 @@ use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use windows::Win32::Graphics::Direct2D::{ID2D1Bitmap, ID2D1BitmapRenderTarget};
 
 pub type Tugas = Box<dyn FnOnce(&mut App) + Send>;
 pub type Aksi = Rc<dyn Fn(&mut App)>;
@@ -384,8 +383,8 @@ pub struct Kena {
     pub tarik: Option<Tarik>,
 }
 pub struct LatarLayar {
-    pub buram: ID2D1Bitmap,
-    pub awan: Vec<ID2D1Bitmap>,
+    pub buram: Bitmap,
+    pub awan: Vec<Bitmap>,
     pub warna: Vec<[f32; 3]>,
 }
 
@@ -441,10 +440,10 @@ pub struct App {
     pub antrean: Vec<Isi>,
     pub lirik: Lirikan,
     pub ket: String,
-    pub cover: Option<ID2D1Bitmap>,
-    pub cover_lama: Option<ID2D1Bitmap>,
+    pub cover: Option<Bitmap>,
+    pub cover_lama: Option<Bitmap>,
     /// Versi kecilnya, untuk bar bawah.
-    pub cover_mini: Option<ID2D1Bitmap>,
+    pub cover_mini: Option<Bitmap>,
     pub cover_sejak: Instant,
     /// Cover yang sudah terpasang untuk lagu ini.
     cover_punya: i64,
@@ -464,7 +463,7 @@ pub struct App {
     pub kapan_penuh: Instant,
     pub tadi_sebagian: bool,
     /// Latar yang sudah jadi (kecil), ukurannya, dan kapan dibuat.
-    pub alas: Option<(ID2D1BitmapRenderTarget, (f32, f32), Instant)>,
+    pub alas: Option<(Kecil, (f32, f32), Instant)>,
     pub volume: f32,
     kirim_v: Option<Instant>,
     // halaman
@@ -481,7 +480,7 @@ pub struct App {
     pub saringan: u8,
     pub sorotan: usize,
     pub ket_mix: HashMap<String, String>,
-    pub pita: HashMap<String, Option<ID2D1Bitmap>>,
+    pub pita: HashMap<String, Option<Bitmap>>,
     pub rinci: HashMap<String, Rinci>,
     pub diminta: HashSet<String>,
     pub perlu: Vec<String>,
@@ -504,7 +503,7 @@ pub struct App {
     pub setelan: Value,
     pub besar: bool,
     pub penuh: bool,
-    pub ikon: Option<ID2D1Bitmap>,
+    pub ikon: Option<Bitmap>,
     // pengaturan
     /// Playlist mana yang milik sendiri.
     pub milik: HashMap<String, bool>,
@@ -750,7 +749,7 @@ impl App {
             if l.is_empty() {
                 return;
             }
-            match crate::kanvas::susun_huruf(&a.k.huruf, &l) {
+            match crate::kanvas::susun_huruf(&a.k, &l) {
                 Ok(c) => a.k.pakai_huruf(c),
                 Err(e) => catat(format!("huruf: {e}")),
             }
@@ -762,6 +761,7 @@ impl App {
         self.ikon = gambar::buka(include_bytes!("../ikon.png"), 96).ok().and_then(|m| self.k.jadikan(&m));
         self.pasang_latar(gambar::latar(&gambar::polos()));
     }
+    #[cfg(asli)]
     pub fn ganti_kanvas(&mut self, k: Kanvas) {
         self.k = k;
         self.g.kosongkan();
