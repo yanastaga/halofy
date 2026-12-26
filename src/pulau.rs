@@ -353,6 +353,10 @@ impl Pulau {
             self.cek_akhir = Instant::now();
             self.d = kunci(&self.p.data).clone();
             let y = self.boleh();
+            #[cfg(feature = "uji")]
+            if y != (self.muncul.ke == 1.0) {
+                println!("island: {y} {} depan {} penuh {}", self.d.status, jendela::di_depan(), self.alam.layar_penuh())
+            }
             if y && self.muncul.ke == 0.0 {
                 if let Err(e) = self.siapkan(el, rak) {
                     catat(format!("island: {e}"));
