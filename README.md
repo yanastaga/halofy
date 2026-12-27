@@ -67,7 +67,7 @@ Lyrics and covers for the next songs are fetched ahead and kept in memory, so th
 - Queue, devices, shuffle and Smart Shuffle, repeat, sleep timer
 - Quick jump with `Ctrl+K`, media keys and your system's media controls
 - Terminal commands such as `play`, `pause`, `next`, `previous` and `now-playing`
-- Optional: keep playing from the tray, start with the computer, light theme, reduced motion
+- Optional: keep playing from the tray, start with the computer, normalize volume, light theme, reduced motion
 
 **Not here:** offline downloads, equaliser, crossfade, friend activity, and music videos.
 
