@@ -1553,10 +1553,14 @@ impl App {
         let (u2, j2) = (x.u.clone(), j.clone());
         self.tanya(move || cari::info(&u2), move |a, v| {
             let Some(h) = a.cari_hal(id) else { return };
-            if salah(&v).is_some() {
+            if let Some(e) = salah(&v) {
+                if j2 == "artist" && h.x.n.is_empty() {
+                    h.pesan = e
+                }
                 return;
             }
             let mut x = (*h.x).clone();
+            let tanpa_nama = x.n.is_empty();
             if x.g.is_empty() {
                 x.g = teks(&v, "g")
             }
@@ -1587,47 +1591,54 @@ impl App {
             a.warnai(id, g);
             if j2 == "album" {
                 a.album_lain(id)
+            } else if j2 == "artist" && tanpa_nama {
+                let n = a.cari_hal(id).map_or(String::new(), |h| h.x.n.clone());
+                a.muat_artis(id, n)
             }
         });
         if !x.g.is_empty() {
             self.warnai(id, x.g.clone())
         }
-        if j == "artist" {
-            let n = x.n.clone();
-            let n2 = n.clone();
-            self.tanya(move || cari::suka_artis(&n2), move |a, v| {
-                if let Some(h) = a.cari_hal(id) {
-                    h.suka_artis = butir(&v["lagu"])
-                }
-            });
-            return self.kerja(
-                move || {
-                    std::thread::scope(|s| ["track", "album", "artist"].map(|t| s.spawn(|| nilai(cari::cari(&n, t, 0)))).map(|j| j.join().unwrap_or(Value::Null)))
-                },
-                move |a, [l, b, d]| {
-                    let Some(h) = a.cari_hal(id) else { return };
-                    if let Some(e) = salah(&l) {
-                        return h.pesan = e;
-                    }
-                    let n = h.x.n.clone();
-                    let punya = |v: &Value| butir(v).into_iter().filter(|y| y.a.split(", ").any(|a| a == n)).collect::<Vec<_>>();
-                    h.bagian = [
-                        bagian("Popular", punya(&l["lagu"]).into_iter().take(10).collect(), Rupa::Daftar),
-                        bagian("Discography", punya(&b["album"]), Rupa::Jajar),
-                        bagian("Fans also like", serupa(&n, butir(&d["artis"])), Rupa::Jajar),
-                    ]
-                    .into_iter()
-                    .flatten()
-                    .collect();
-                    h.pesan = if h.bagian.is_empty() { "Couldn't find songs, but the Play button still works.".into() } else { String::new() };
-                    h.disko = punya(&b["album"]);
-                    h.disko_k = (9, 0);
-                    let l = h.disko.clone();
-                    a.minta(&l)
-                },
-            );
+        if j != "artist" {
+            self.lagi(id)
+        } else if !x.n.is_empty() {
+            self.muat_artis(id, x.n.clone())
         }
-        self.lagi(id)
+    }
+    fn muat_artis(&mut self, id: u64, n: String) {
+        let n2 = n.clone();
+        self.tanya(move || cari::suka_artis(&n2), move |a, v| {
+            if let Some(h) = a.cari_hal(id) {
+                h.suka_artis = butir(&v["lagu"])
+            }
+        });
+        self.kerja(
+            move || {
+                std::thread::scope(|s| ["track", "album", "artist"].map(|t| s.spawn(|| nilai(cari::cari(&n, t, 0)))).map(|j| j.join().unwrap_or(Value::Null)))
+            },
+            move |a, [l, b, d]| {
+                let Some(h) = a.cari_hal(id) else { return };
+                if let Some(e) = salah(&l) {
+                    return h.pesan = e;
+                }
+                let n = h.x.n.clone();
+                let punya = |v: &Value| butir(v).into_iter().filter(|y| y.a.split(", ").any(|a| a == n)).collect::<Vec<_>>();
+                let mut ada = HashSet::new();
+                h.bagian = [
+                    bagian("Popular", punya(&l["lagu"]).into_iter().filter(|x| ada.insert((x.n.to_lowercase(), x.a.clone()))).take(10).collect(), Rupa::Daftar),
+                    bagian("Discography", punya(&b["album"]), Rupa::Jajar),
+                    bagian("Fans also like", serupa(&n, butir(&d["artis"])), Rupa::Jajar),
+                ]
+                .into_iter()
+                .flatten()
+                .collect();
+                h.pesan = if h.bagian.is_empty() { "Couldn't find songs, but the Play button still works.".into() } else { String::new() };
+                h.disko = punya(&b["album"]);
+                h.disko_k = (9, 0);
+                let l = h.disko.clone();
+                a.minta(&l)
+            },
+        );
     }
     fn album_lain(&mut self, id: u64) {
         let Some(x) = self.cari_hal(id).and_then(|h| h.artis.first().cloned()) else { return };

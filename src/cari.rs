@@ -158,6 +158,11 @@ fn butir(v: &Value) -> Option<Value> {
 fn butiran(v: &Value) -> Vec<Value> {
     daftar(v).iter().filter_map(butir).collect()
 }
+/// Halaman hasil pencarian Spotify kadang tumpang tindih.
+fn unik(v: &Value) -> Vec<Value> {
+    let mut ada = std::collections::HashSet::new();
+    butiran(v).into_iter().filter(|x| ada.insert(t(x, "u").to_string())).collect()
+}
 
 #[derive(Clone, Default)]
 struct Akun {
@@ -388,7 +393,7 @@ pub fn cari(q: &str, jenis: &str, mulai: usize) -> String {
             a.extend(["--offset", &m])
         }
         let v = cli(&a)?;
-        Ok(json!({"lagu": butiran(&v["tracks"]), "artis": butiran(&v["artists"]), "album": butiran(&v["albums"]), "playlist": butiran(&v["playlists"]), "podcast": butiran(&v["shows"]), "episode": butiran(&v["episodes"])}).to_string())
+        Ok(json!({"lagu": unik(&v["tracks"]), "artis": unik(&v["artists"]), "album": unik(&v["albums"]), "playlist": unik(&v["playlists"]), "podcast": unik(&v["shows"]), "episode": unik(&v["episodes"])}).to_string())
     }))
 }
 pub fn antrean() -> String {
@@ -1149,6 +1154,12 @@ fn pindah(u: &str, dari: &str) -> Result<(), String> {
 }
 #[cfg(test)]
 mod uji_cari {
+    #[test]
+    fn hasil_tidak_dobel() {
+        let l: Vec<_> = [1, 2, 3, 2, 1, 4].iter().map(|i| serde_json::json!({"uri": format!("spotify:track:{i:022}"), "name": format!("L{i}")})).collect();
+        let n: Vec<String> = super::unik(&l.into()).iter().map(|x| super::t(x, "n").to_string()).collect();
+        assert_eq!(n, ["L1", "L2", "L3", "L4"]);
+    }
     #[test]
     fn urutan_benar() {
         for n in 0..9usize {
