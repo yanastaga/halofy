@@ -326,14 +326,27 @@ impl Jendela {
             let nada = nada || !a.batang.is_empty();
             let s = !gerak && !a.gerak_tinggi && (cuplik || nada) && depan && a.atas_kosong() && a.kapan_penuh.elapsed().as_millis() < if cuplik { 70 } else { 50 };
             let n = if gerak { 8 } else if cuplik || a.gerak_tinggi { 16 } else if nada { 33 } else if !a.main { 160 } else if a.rumah { 83 } else { 33 };
-            let n = if n == 83 { a.lirik.berikut(a.posisi()).map_or(n, |t| (t.max(8.0) as u64).min(n)) } else { n };
+            let n = if n == 83 || n == 33 && !a.rumah { a.lirik.berikut(a.posisi()).map_or(n, |t| (t.max(8.0) as u64).min(n)) } else { n };
             (s, if depan { n } else if tertutup { 1000 } else { n.max(if a.rumah { 250 } else { 66 }) })
         });
         #[cfg(feature = "uji")]
         crate::data::irama(sebagian, mulai.elapsed());
         let (s, n) = r.unwrap_or((false, 500));
         self.sebagian = s;
-        self.berikut = Some(mulai + Duration::from_millis(n).max(Duration::from_micros(16_600)))
+        self.berikut = Some(self.irama(mulai, n))
+    }
+    /// Bingkai mengikuti irama layar. Kalau dihitung dari bingkai sebelumnya, telat sedikit saja menumpuk dan geraknya tersendat.
+    fn irama(&mut self, mulai: Instant, n: u64) -> Instant {
+        if n > 16 {
+            return mulai + Duration::from_millis(n);
+        }
+        #[cfg(windows)]
+        if let Some(t) = luar::sapuan_berikut(mulai) {
+            return t;
+        }
+        let jeda = Duration::from_micros(16_667);
+        let dasar = self.berikut.filter(|b| *b <= mulai && mulai - *b < jeda / 2).unwrap_or(mulai);
+        dasar + jeda
     }
     fn langkah(&mut self, el: &ActiveEventLoop) -> Instant {
         MENUNGGU.store(false, Ordering::Release);
@@ -484,6 +497,18 @@ impl Jendela {
         self.kursor = (x, y);
         if self.dengan(|a| (a.kursor.0 - x).abs() + (a.kursor.1 - y).abs() > 0.4).unwrap_or(false) {
             self.masukan(|a| a.gerak_kursor(x, y));
+        }
+    }
+    /// Klik bisa datang tanpa didahului gerakan mouse, jadi letaknya diambil dari kliknya sendiri.
+    #[cfg(windows)]
+    fn letak_klik(&mut self, k: f32) {
+        if cfg!(feature = "uji") {
+            return;
+        }
+        let p = unsafe { windows::Win32::UI::WindowsAndMessaging::GetMessagePos() };
+        let (x, y) = (p as u16 as i16 as i32, (p >> 16) as u16 as i16 as i32);
+        if let Some(a) = self.win.as_ref().and_then(|w| w.inner_position().ok()) {
+            self.gerak((x - a.x) as f32 / k, (y - a.y) as f32 / k)
         }
     }
     fn ketik(&mut self, k: tombol::VIRTUAL_KEY, teks: Option<&str>, ulang: bool) {
@@ -666,6 +691,8 @@ impl ApplicationHandler<Pesan> for Jendela {
                 }
             })),
             WindowEvent::MouseInput { state, button, .. } => {
+                #[cfg(windows)]
+                self.letak_klik(k);
                 let ((x, y), turun) = (self.kursor, state == ElementState::Pressed);
                 match button {
                     MouseButton::Left if turun => self.tekan(),

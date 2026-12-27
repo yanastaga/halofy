@@ -704,6 +704,7 @@ impl Kanvas {
         if let Some(m) = self.gerak.get() {
             c.set_transform(&ubah(Matriks { M31: m.M31 * k, M32: m.M32 * k, ..m }))
         }
+        let bulatkan = bulatkan || self.gerak.get().is_some();
         let mut y = (y + t.g.u * (t.g.tinggi / 2.0 + 0.36)) * k;
         for b in &t.baris {
             let _ = c.fill_text((x + b.x) * k, if bulatkan { y.round() } else { y }, &b.s, &p);
@@ -721,6 +722,10 @@ impl Kanvas {
     }
     pub fn tulis_kuas(&self, t: &Teks, x: f32, y: f32, b: &Gradasi) {
         self.tulis_cat(t, x, y, b.cat(self.k), false)
+    }
+    /// Huruf biasa hanya bisa berpindah per piksel; yang sedang bergerak digambar dari bentuknya supaya halus.
+    pub fn tulis_halus(&self, t: &Teks, x: f32, y: f32, c: Warna) {
+        self.tulis_cat(t, x, y, Paint::linear_gradient(0.0, 0.0, 1.0, 0.0, cat(c), cat(c)), false)
     }
     pub fn tulis_teks(&self, t: &Teks, x: f32, y: f32, c: Warna) {
         self.tulis_cat(t, x, y, Paint::color(cat(c)), false)

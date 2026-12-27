@@ -28,6 +28,12 @@ pub enum Letak {
     Cover,
 }
 
+impl Baris {
+    fn lama(&self) -> f64 {
+        ((self.akhir - self.t - 300.0) * 0.55).clamp(300.0, 680.0)
+    }
+}
+
 pub fn urai(txt: &str, kata: &Value) -> Vec<Baris> {
     static WAKTU: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[(\d+):(\d+)(?:[.:](\d+))?\]").unwrap());
     static TANDA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[[^\]]*\]").unwrap());
@@ -261,42 +267,139 @@ fn susun_polos(k: &Kanvas, b: &Baris, lebar: f32, u: f32) -> Susunan {
 pub fn landai(t: f32) -> f32 {
     1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(4)
 }
-fn lembut(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    let a = t * t * (3.0 - 2.0 * t);
-    campur(a, landai(t), (t * 1.6).min(1.0))
+type Keadaan = [f32; 4];
+const PADAM: f32 = 2.4;
+/// Pegas teredam pas: berangkat dengan kecepatan yang sedang dimiliki, tiba tanpa memantul.
+fn pegas(x: f32, v: f32, ke: f32, w: f32, t: f32) -> (f32, f32) {
+    let (a, b) = (x - ke, v + w * (x - ke));
+    let e = (-w * t).exp();
+    (ke + (a + b * t) * e, (b - w * (a + b * t)) * e)
+}
+fn genap(k: &Kanvas, v: f32) -> f32 {
+    (v * k.k).round() / k.k
 }
 struct Baring {
     i: Option<usize>,
+    urut: i32,
     s: Susunan,
-    dari: (f32, f32, f32),
-    ke: (f32, f32, f32),
+    // Letak atas, ukuran, terang, dan terang suara latar.
+    dari: Keadaan,
+    laju: Keadaan,
+    ke: Keadaan,
+    tuju: Keadaan,
     mulai: f64,
     lama: f64,
-    tunda: f64,
-    utama: bool,
     baru: bool,
+    pergi: bool,
 }
 impl Baring {
-    fn kini(&self, n: f64) -> (f32, f32, f32) {
-        let t = |tunda: f64| ((n - self.mulai - tunda) / self.lama.max(1.0)) as f32;
-        let (e, o) = (lembut(t(self.tunda)), landai(t(0.0)));
-        (campur(self.dari.0, self.ke.0, e), campur(self.dari.1, self.ke.1, e), campur(self.dari.2, self.ke.2, o))
+    fn baru(i: Option<usize>, s: Susunan) -> Self {
+        Baring { i, urut: 0, s, dari: [0.0; 4], laju: [0.0; 4], ke: [0.0; 4], tuju: [0.0; 4], mulai: 0.0, lama: 1.0, baru: true, pergi: false }
     }
+    fn bergerak(&self, n: f64) -> bool {
+        n - self.mulai < self.lama * 1.35
+    }
+    fn kini(&self, n: f64) -> (Keadaan, Keadaan) {
+        if !self.bergerak(n) {
+            return (self.ke, [0.0; 4]);
+        }
+        let (t, w) = ((n - self.mulai).max(0.0) as f32 / 1000.0, 6400.0 / self.lama as f32);
+        let (mut x, mut v) = ([0.0; 4], [0.0; 4]);
+        for j in 0..4 {
+            (x[j], v[j]) = pegas(self.dari[j], self.laju[j], self.ke[j], if j == 2 && self.pergi { w * PADAM } else { w }, t)
+        }
+        (x, v)
+    }
+    fn berangkat(&mut self, n: f64, lama: f64) {
+        (self.dari, self.laju) = self.kini(n);
+        (self.mulai, self.lama) = (n, lama)
+    }
+    fn bawah(&self) -> (f32, f32) {
+        (self.dari[0] + self.s.h * self.dari[1], self.laju[0] + self.s.h * self.laju[1])
+    }
+}
+/// Semua baris berjalan seperti satu gulungan: jaraknya tetap, jadi tidak ada yang bertumpuk.
+fn alirkan(tampil: &mut [Baring], pergi: &mut Vec<Baring>, sisa: Vec<Baring>, sela: f32, lama: f64, n: f64) {
+    for x in tampil.iter_mut() {
+        if !x.baru {
+            x.berangkat(n, lama)
+        }
+        (x.ke, x.mulai, x.lama) = (x.tuju, n, lama)
+    }
+    pergi.iter_mut().for_each(|x| x.berangkat(n, lama));
+    for mut x in sisa {
+        x.berangkat(n, lama);
+        (x.pergi, x.ke[2]) = (true, 0.0);
+        pergi.push(x)
+    }
+    let taruh = |x: &mut Baring, y: f32, v: f32| {
+        x.dari = [y, x.ke[1], 0.0, x.ke[3]];
+        x.laju = [v, 0.0, 0.0, 0.0]
+    };
+    let naik = |x: &mut [Baring], mut y: f32, v: f32| {
+        for b in x.iter_mut().rev() {
+            y -= sela + b.s.h * b.ke[1];
+            taruh(b, y, v)
+        }
+    };
+    let turun = |x: &mut [Baring], (mut y, mut v): (f32, f32)| {
+        for b in x.iter_mut() {
+            if b.baru {
+                taruh(b, y + sela, v)
+            }
+            (y, v) = b.bawah()
+        }
+    };
+    let awal = tampil.first().map_or(0, |x| x.urut);
+    if let Some(e) = tampil.iter().position(|x| !x.baru) {
+        let (atas, bawah) = tampil.split_at_mut(e);
+        naik(atas, bawah[0].dari[0], bawah[0].laju[0]);
+        let mulai = bawah[0].bawah();
+        turun(&mut bawah[1..], mulai)
+    } else if let Some(x) = pergi.iter().max_by_key(|x| x.urut).filter(|x| x.urut < awal) {
+        turun(tampil, x.bawah())
+    } else if let Some(x) = pergi.iter().min_by_key(|x| x.urut) {
+        naik(tampil, x.dari[0], x.laju[0])
+    } else {
+        for x in tampil.iter_mut() {
+            taruh(x, x.ke[0] + sela, 0.0)
+        }
+    }
+    tampil.iter_mut().for_each(|x| x.baru = false);
+    pergi.sort_by_key(|x| x.urut);
+    let mut y = tampil.first().map_or(0.0, |x| x.ke[0]);
+    for x in pergi.iter_mut().rev().filter(|x| tampil.is_empty() || x.urut <= awal) {
+        y -= sela + x.s.h * x.ke[1];
+        x.ke[0] = y
+    }
+    let mut y = tampil.last().map_or(0.0, |x| x.ke[0] + x.s.h * x.ke[1]);
+    for x in pergi.iter_mut().filter(|x| !tampil.is_empty() && x.urut > awal) {
+        x.ke[0] = y + sela;
+        y = x.ke[0] + x.s.h * x.ke[1]
+    }
+}
+struct Larik {
+    j: usize,
+    y: f32,
+    s: Susunan,
+    // 1 = baris yang sedang dinyanyikan.
+    nyala: (f32, f32),
 }
 #[derive(Default)]
 pub struct Lirikan {
     pub l: Vec<Baris>,
     cur: Option<i32>,
     tampil: Vec<Baring>,
-    pergi: Vec<(Baring, f64)>,
-    daftar: Vec<(usize, f32, Susunan)>,
-    geser: Option<f32>,
+    pergi: Vec<Baring>,
+    daftar: Vec<Larik>,
+    geser: Option<(f32, f32)>,
+    tadi: f64,
+    redup: f32,
     pub bebas: Option<f32>,
     batas: (f32, f32),
     pub kena: Vec<(Kotak, f64)>,
     ukuran: (f32, f32, u8),
-    cup: (Vec<Baring>, Vec<(Baring, f64)>, Option<i32>, f32, f32),
+    cup: (Vec<Baring>, Vec<Baring>, Option<i32>, f32, f32),
     pub bar: f32,
 }
 impl Lirikan {
@@ -314,7 +417,7 @@ impl Lirikan {
         self.cup = Default::default()
     }
     pub fn gulir(&mut self, d: f32) {
-        if let Some(g) = self.bebas.or(self.geser).filter(|_| !self.daftar.is_empty()) {
+        if let Some(g) = self.bebas.or(self.geser.map(|g| g.0)).filter(|_| !self.daftar.is_empty()) {
             self.bebas = Some((g - d).clamp(self.batas.0, self.batas.1))
         }
     }
@@ -337,12 +440,13 @@ impl Lirikan {
         if self.cup.3 != q.w {
             self.cup = (vec![], vec![], None, q.w, 0.0)
         }
+        let q = Kotak { x: genap(k, q.x), y: genap(k, q.y), ..q };
         let i = self.di(p);
         if self.cup.2 != Some(i) {
             let awal = self.cup.2.is_none();
             self.cup.2 = Some(i);
             let b = usize::try_from(i).ok().and_then(|i| self.l.get(i)).filter(|b| !b.s.is_empty());
-            let lama = if geser { 140.0 } else { b.map_or(620.0, |b| ((b.akhir - b.t - 400.0) * 0.5).clamp(240.0, 620.0)) };
+            let lama = if geser { 140.0 } else { b.map_or(620.0, Baris::lama) };
             let mut mau = vec![b.map(|_| i as usize)];
             mau.extend(self.l.iter().enumerate().skip((i + 1).max(0) as usize).filter(|x| !x.1.s.is_empty()).take(2).map(|x| Some(x.0)));
             let mut sisa = std::mem::take(&mut self.cup.0);
@@ -356,43 +460,24 @@ impl Lirikan {
                             Susunan { h: U * 1.27, hm: U * 1.27, u: U, l: vec![Huruf { x: 0.0, y: 0.0, t, j: None, latar: false }] }
                         }
                     };
-                    Baring { i: m, s, dari: (0.0, 1.0, 0.0), ke: (0.0, 1.0, 0.0), mulai: n, lama, tunda: 0.0, utama: false, baru: true }
+                    Baring::baru(m, s)
                 });
-                let ke = (y, 1.0, if j < 2 { 1.0 } else { 0.62 });
-                x.dari = if awal { ke } else if x.baru { (y + U * 1.3, 1.0, 0.0) } else { x.kini(n) };
-                (x.ke, x.tunda, x.mulai, x.lama, x.utama) = (ke, 50.0, n, lama, j == 0);
+                x.urut = m.map_or(i, |m| m as i32);
+                x.tuju = [genap(k, y), 1.0, if j < 2 { 1.0 } else { 0.62 }, 1.0];
                 y += x.s.h + SELANG;
                 self.cup.0.push(x)
             }
-            let l = &mut self.cup.0;
-            if !awal {
-                let e = l.iter().position(|x| !x.baru).unwrap_or(0);
-                for j in (0..e).rev() {
-                    l[j].dari.0 = l[j + 1].dari.0 - l[j].s.h - SELANG
-                }
-                for j in e + 1..l.len() {
-                    if l[j].baru {
-                        l[j].dari.0 = l[j - 1].dari.0 + l[j - 1].s.h + SELANG
-                    }
-                }
-            }
-            l.iter_mut().for_each(|x| x.baru = false);
-            for x in sisa {
-                self.cup.1.push((Baring { ke: x.kini(n), ..x }, n))
+            alirkan(&mut self.cup.0, &mut self.cup.1, sisa, SELANG, lama, n);
+            if awal {
+                self.cup.0.iter_mut().for_each(|x| x.mulai = f64::MIN)
             }
             self.cup.4 = y
         }
+        self.cup.1.retain(|x| x.kini(n).0[2] > 0.01);
         let mut gerak = false;
-        self.cup.1.retain(|x| n - x.1 < 90.0);
-        for (b, t) in &self.cup.1 {
-            gerak = true;
-            let (y, s, o) = b.ke;
-            lukis(k, q, b, None, p, (y, s, o * (1.0 - ((n - t) / 90.0) as f32)))
-        }
-        for b in &self.cup.0 {
-            gerak |= n - b.mulai < b.lama + b.tunda + 30.0;
-            let (y, s, o) = b.kini(n);
-            lukis(k, q, b, b.i.map(|i| &self.l[i]), p, (y, s, if b.i.is_none() { o / 0.45 } else { o }))
+        for b in self.cup.1.iter().chain(&self.cup.0) {
+            gerak |= b.bergerak(n);
+            lukis(k, q, b, &self.l, p, n)
         }
         k.pindah(None);
         (self.cup.4, gerak)
@@ -410,8 +495,9 @@ impl Lirikan {
         }
         let i = self.di(p);
         self.kena.clear();
+        let q = Kotak { x: genap(k, q.x), y: genap(k, q.y), ..q };
         if letak == Letak::Kiri {
-            return self.gambar_daftar(k, q, layar, i, p);
+            return self.gambar_daftar(k, q, layar, i, p, n, geser);
         }
         let kecil = (layar.1 * 0.029).clamp(17.0, 34.0) * if letak == Letak::Lirik { 1.4 } else { 1.0 };
         if self.cur != Some(i) {
@@ -423,22 +509,17 @@ impl Lirikan {
                 if nx.is_some_and(|j| self.l[j].t - b.t >= 15_000.0) {
                     nx = None
                 }
-                (Some(i as usize), if geser { 140.0 } else { ((b.akhir - b.t - 400.0) * 0.5).clamp(240.0, 620.0) })
+                (Some(i as usize), if geser { 140.0 } else { b.lama() })
             } else {
                 (None, 620.0)
             };
             self.atur(k, q, layar, letak, kecil, utama, nx, lama, n);
         }
+        self.pergi.retain(|x| x.kini(n).0[2] > 0.01);
         let mut gerak = false;
-        self.pergi.retain(|x| n - x.1 < 90.0);
-        for (b, t) in &self.pergi {
-            gerak = true;
-            let (y, s, o) = b.ke;
-            lukis(k, q, b, None, p, (y, s, o * (1.0 - ((n - t) / 90.0) as f32)));
-        }
-        for b in &self.tampil {
-            gerak |= n - b.mulai < b.lama + b.tunda + 30.0;
-            lukis(k, q, b, b.i.map(|i| &self.l[i]), p, b.kini(n))
+        for b in self.pergi.iter().chain(&self.tampil) {
+            gerak |= b.bergerak(n);
+            lukis(k, q, b, &self.l, p, n)
         }
         k.pindah(None);
         gerak
@@ -453,96 +534,131 @@ impl Lirikan {
                 let b = &self.l[*m];
                 let atas = (if letak == Letak::Lirik { (layar.1 * 0.125).min(layar.0 * 0.085) } else { (layar.1 * 0.082).min(layar.0 * 0.075) }) * if b.reff { 1.16 } else { 1.0 };
                 let s = susun(k, b, q.w, tinggi, atas, true);
-                Baring { i: Some(*m), s, dari: (0.0, 1.0, 0.0), ke: (0.0, 1.0, 0.0), mulai: n, lama, tunda: 0.0, utama: false, baru: true }
+                Baring::baru(Some(*m), s)
             });
-            self.tampil.push(t)
+            self.tampil.push(Baring { urut: *m as i32, ..t })
         }
-        for x in sisa {
-            self.pergi.push((Baring { ke: x.kini(n), ..x }, n))
-        }
-        let skala = |b: &Baring| (kecil / b.s.u).clamp(0.35, 0.62);
+        let skala = |b: &Baring| ((kecil / b.s.u).clamp(0.35, 0.62) * 16.0).round() / 16.0;
         let ha = a.map_or(0.0, |_| self.tampil[0].s.h);
         let ib = if a.is_some() { 1 } else { 0 };
         let sela = if a.is_some() && self.tampil.len() > ib { kecil * 0.8 } else { 0.0 };
         let zb = self.tampil.get(ib).map_or(1.0, |x| skala(x).min((q.h - ha - sela) / x.s.hm.max(1.0)).max(0.2));
+        let zb = (zb * 16.0).floor() / 16.0;
         let hb = self.tampil.get(ib).map_or(0.0, |x| x.s.hm * zb);
         let y = ((q.h - ha - sela - hb) / 2.0).max(0.0);
         for (j, x) in self.tampil.iter_mut().enumerate() {
             let utama = a.is_some() && j == 0;
-            let ke = if utama { (y, 1.0, 1.0) } else { (y + ha + sela, zb, 1.0) };
-            x.dari = if x.baru { (ke.0 + kecil * 1.3, ke.1 * 0.92, 0.0) } else { x.kini(n) };
-            x.tunda = if x.baru && !utama && a.is_some() { 160.0 } else { 50.0 };
-            (x.ke, x.mulai, x.lama, x.utama, x.baru) = (ke, n, lama, utama, false)
+            x.tuju = if utama { [genap(k, y), 1.0, 1.0, 1.0] } else { [genap(k, y + ha + sela), zb, 1.0, 0.0] }
         }
+        alirkan(&mut self.tampil, &mut self.pergi, sisa, sela.max(kecil * 0.8), lama, n)
     }
-    fn gambar_daftar(&mut self, k: &Kanvas, q: Kotak, layar: (f32, f32), i: i32, p: f64) -> bool {
-        let u = (layar.1 * 0.062).min(layar.0 * 0.035);
-        if self.daftar.is_empty() {
+    #[allow(clippy::too_many_arguments)]
+    fn gambar_daftar(&mut self, k: &Kanvas, q: Kotak, layar: (f32, f32), i: i32, p: f64, n: f64, cepat: bool) -> bool {
+        // Kelipatan 1/16 supaya huruf yang diam tetap tajam.
+        const KECIL: f32 = 15.0 / 16.0;
+        let u = (layar.1 * 0.062).min(layar.0 * 0.035) / KECIL;
+        let baru = self.daftar.is_empty();
+        if baru {
             let mut y = 0.0;
             for (j, b) in self.l.iter().enumerate().filter(|x| !x.1.s.is_empty()) {
-                let s = susun(k, b, q.w * 0.9, 9999.0, u, false);
+                let s = susun(k, b, q.w * 0.9 / KECIL, 9999.0, u, false);
                 let h = s.h;
-                self.daftar.push((j, y, s));
-                y += h + u * 0.62
+                self.daftar.push(Larik { j, y, s, nyala: (0.0, 0.0) });
+                y += h + u * 0.56
             }
         }
         let kini = usize::try_from(i).ok().filter(|i| self.l.get(*i).is_some_and(|b| !b.s.is_empty()));
-        let di = self.daftar.iter().find(|x| x.0 as i32 >= i.max(0)).or(self.daftar.last());
-        let ke = di.map_or(0.0, |x| layar.1 * 0.4 - x.1 - x.2.h / 2.0);
-        self.batas = (layar.1 * 0.4 - self.daftar.last().map_or(0.0, |x| x.1), layar.1 * 0.4);
-        let ke = self.bebas.unwrap_or(ke);
-        let g = self.geser.map_or(ke, |g| g + (ke - g) * if self.bebas.is_some() { 0.3 } else { 0.13 });
+        let di = self.daftar.iter().find(|x| x.j as i32 >= i.max(0)).or(self.daftar.last());
+        let ke = di.map_or(0.0, |x| layar.1 * 0.4 - x.y - x.s.h / 2.0);
+        self.batas = (layar.1 * 0.4 - self.daftar.last().map_or(0.0, |x| x.y), layar.1 * 0.4);
+        let ke = genap(k, self.bebas.unwrap_or(ke));
+        let t = if (n - self.tadi) < 100.0 { ((n - self.tadi) / 1000.0) as f32 } else { 0.017 };
+        self.tadi = n;
+        let lama = kini.map_or(620.0, |i| self.l[i].lama()) as f32;
+        let w = if self.bebas.is_some() || cepat { 24.0 } else { 6400.0 / lama };
+        let susul = |(x, v): (f32, f32), ke: f32, sisa: f32| {
+            let (x, v) = pegas(x, v, ke, w, t);
+            if (x - ke).abs() < sisa && v.abs() < sisa * 20.0 { (ke, 0.0) } else { (x, v) }
+        };
+        let g = susul(self.geser.unwrap_or((ke, 0.0)), ke, 0.08);
         self.geser = Some(g);
+        let jalan = g.0 != ke;
+        let mut gerak = jalan;
+        let redup = if self.bebas.is_some() { 0.6 } else { 0.34 };
+        self.redup = if baru { redup } else { campur(self.redup, redup, 1.0 - (-t * 12.0).exp()) };
+        if (self.redup - redup).abs() < 0.004 {
+            self.redup = redup
+        }
+        gerak |= self.redup != redup;
         let bawah = campur(0.92, (layar.1 - 122.0) / layar.1, self.bar);
-        for (j, y, s) in &self.daftar {
-            let y = q.y + g + y;
-            let t = (y + s.h / 2.0) / layar.1;
-            let f = ((t - 0.04) / 0.2).clamp(0.0, 1.0) * ((bawah - t - s.h / 2.0 / layar.1 * self.bar) / 0.2).clamp(0.0, 1.0);
+        for x in &mut self.daftar {
+            let sasaran = (kini == Some(x.j)) as u8 as f32;
+            x.nyala = if baru { (sasaran, 0.0) } else { susul(x.nyala, sasaran, 0.002) };
+            let (a, h) = (x.nyala.0.clamp(0.0, 1.0), x.s.h);
+            gerak |= x.nyala.0 != sasaran;
+            let y = q.y + g.0 + x.y;
+            let t = (y + h / 2.0) / layar.1;
+            let f = ((t - 0.04) / 0.2).clamp(0.0, 1.0) * ((bawah - t - h / 2.0 / layar.1 * self.bar) / 0.2).clamp(0.0, 1.0);
             if f <= 0.0 {
                 continue;
             }
-            let f = if self.bebas.is_some() { f * ((layar.1 - 176.0 - y - s.h) / 24.0).clamp(0.0, 1.0) } else { f };
+            let f = if self.bebas.is_some() { f * ((layar.1 - 176.0 - y - h) / 24.0).clamp(0.0, 1.0) } else { f };
             if f > 0.2 {
-                self.kena.push((kotak(q.x, y, q.w * 0.92, s.h), self.l[*j].t))
+                self.kena.push((kotak(q.x, y, q.w * 0.92, h), self.l[x.j].t))
             }
-            let on = kini == Some(*j);
-            let z = if on { 1.09 } else { 1.0 };
-            k.pindah(Some(matriks(z, z, q.x, y - s.h * (z - 1.0) / 2.0)));
-            for h in &s.l {
-                kata(k, h, h.j.and_then(|x| self.l[*j].w.get(x)), p, f * if on { 1.0 } else if self.bebas.is_some() { 0.6 } else { 0.34 }, on)
+            let z = campur(KECIL, 1.0, a);
+            let halus = jalan || x.nyala.0 != sasaran;
+            let y = y + h * (1.0 - z) / 2.0;
+            k.pindah(Some(matriks(z, z, q.x, if halus { y } else { genap(k, y) })));
+            let c = |v: f32| f * campur(self.redup, v, a);
+            for o in &x.s.l {
+                kata(k, o, o.j.and_then(|j| self.l[x.j].w.get(j)), p, (c(0.45), c(1.0)), halus)
             }
         }
         k.pindah(None);
-        (g - ke).abs() > 0.4
+        gerak
     }
 }
-fn kata(k: &Kanvas, h: &Huruf, o: Option<&Kata>, p: f64, a: f32, isi: bool) {
-    let Some(o) = o.filter(|_| isi) else { return k.tulis_teks(&h.t, h.x, h.y, putih(a)) };
-    let q = ((p - o.t) / o.d) as f32;
-    let (redup, terang) = (putih(0.45 * a), putih(a));
-    if q <= 0.0 {
-        k.tulis_teks(&h.t, h.x, h.y, redup)
+fn tulis(k: &Kanvas, h: &Huruf, a: f32, halus: bool) {
+    if halus {
+        k.tulis_halus(&h.t, h.x, h.y, putih(a))
+    } else {
+        k.tulis_teks(&h.t, h.x, h.y, putih(a))
+    }
+}
+fn kata(k: &Kanvas, h: &Huruf, o: Option<&Kata>, p: f64, (redup, terang): (f32, f32), halus: bool) {
+    let q = o.map_or(1.0, |o| ((p - o.t) / o.d) as f32);
+    if q <= 0.0 || redup == terang {
+        tulis(k, h, redup, halus)
     } else if q >= 1.0 {
-        k.tulis_teks(&h.t, h.x, h.y, terang)
+        tulis(k, h, terang, halus)
     } else {
         let w = h.t.w.max(1.0);
         let e = h.x + w * (1.012 - 1.3 * (1.0 - q));
-        if let Some(g) = k.gradasi((e, 0.0), (e + w * 0.276, 0.0), &[(0.0, terang), (1.0, redup)]) {
+        if let Some(g) = k.gradasi((e, 0.0), (e + w * 0.276, 0.0), &[(0.0, putih(terang)), (1.0, putih(redup))]) {
             k.tulis_kuas(&h.t, h.x, h.y, &g)
         }
     }
 }
-fn lukis(k: &Kanvas, q: Kotak, b: &Baring, l: Option<&Baris>, p: f64, (y, s, o): (f32, f32, f32)) {
-    let cx = q.x + q.w / 2.0;
-    k.pindah(Some(matriks(s, s, cx - q.w / 2.0 * s, q.y + y)));
+fn lukis(k: &Kanvas, q: Kotak, b: &Baring, l: &[Baris], p: f64, n: f64) {
+    let [y, s, o, latar] = b.kini(n).0;
+    let h = (b.s.h * s).max(1.0);
+    let o = o.clamp(0.0, 1.0) * ((y + h) / h).clamp(0.0, 1.0);
+    if o < 0.004 {
+        return;
+    }
+    let halus = b.bergerak(n);
+    let x = q.x + q.w / 2.0 * (1.0 - s);
+    k.pindah(Some(matriks(s, s, if halus { x } else { genap(k, x) }, q.y + y)));
+    let l = b.i.and_then(|i| l.get(i));
     for h in &b.s.l {
-        if h.latar && !b.utama {
+        let a = o * if h.latar { 0.78 * latar.clamp(0.0, 1.0) } else { 1.0 };
+        if a < 0.004 {
             continue;
         }
-        let a = o * if h.latar { 0.78 } else { 1.0 };
         match (l, h.j) {
-            (Some(l), Some(j)) => kata(k, h, l.w.get(j), p, a, true),
-            _ => k.tulis_teks(&h.t, h.x, h.y, putih(a * if b.i.is_none() { 0.45 } else { 1.0 })),
+            (Some(l), Some(j)) => kata(k, h, l.w.get(j), p, (0.45 * a, a), halus),
+            _ => tulis(k, h, a, halus),
         }
     }
 }
@@ -563,5 +679,39 @@ mod tes {
         }
         let l = urai(t, &serde_json::json!({"10000": [[10000, "satu"]], "12000": [[12000, "(empat"], [12500, "lima)"]]}));
         assert_eq!(l[0].w[1].t, 12_000.0)
+    }
+    #[test]
+    fn baris_bergerak_tanpa_bertumpuk() {
+        let b = |u: i32, h: f32| Baring { urut: u, ..Baring::baru(Some(u as usize), Susunan { l: vec![], h, hm: h, u: 60.0 }) };
+        let tinggi = [140.0, 70.0, 210.0, 70.0, 140.0, 70.0, 70.0, 210.0];
+        // Lama tiap baris: ada yang panjang, ada yang sudah berganti sebelum geraknya selesai; lalu mundur.
+        let langkah = [(0, 900.0), (1, 130.0), (2, 90.0), (3, 700.0), (4, 60.0), (5, 60.0), (6, 400.0), (2, 200.0), (3, 900.0)];
+        let (mut tampil, mut pergi, mut n): (Vec<Baring>, Vec<Baring>, f64) = (vec![], vec![], 0.0);
+        let mut tadi: HashMap<i32, f32> = HashMap::new();
+        for (i, lama) in langkah {
+            let mut sisa = std::mem::take(&mut tampil);
+            for (u, ke) in [(i, [100.0, 1.0, 1.0, 1.0]), (i + 1, [100.0 + tinggi[i as usize] + 24.0, 0.5, 1.0, 0.0])] {
+                let mut x = sisa.iter().position(|x| x.urut == u).map(|j| sisa.remove(j)).unwrap_or_else(|| b(u, tinggi[u as usize]));
+                x.tuju = ke;
+                tampil.push(x)
+            }
+            alirkan(&mut tampil, &mut pergi, sisa, 24.0, 620.0, n);
+            for _ in 0..(lama / 10.0) as usize {
+                pergi.retain(|x| x.kini(n).0[2] > 0.01);
+                let mut l: Vec<(i32, f32, f32)> = pergi.iter().chain(&tampil).map(|x| (x.urut, x.kini(n).0)).filter(|x| x.1[2] > 0.05 || x.0 == i || x.0 == i + 1).map(|(u, k)| (u, k[0], k[0] + tinggi[u as usize] * k[1])).collect();
+                l.sort_by(|a, b| a.1.total_cmp(&b.1));
+                for w in l.windows(2) {
+                    assert!(w[0].0 < w[1].0 && w[1].1 - w[0].2 > 4.0, "baris {} dan {} terlalu dekat: {:.1}", w[0].0, w[1].0, w[1].1 - w[0].2)
+                }
+                for (u, y, _) in &l {
+                    if let Some(t) = tadi.get(u) {
+                        assert!((y - t).abs() < 45.0, "baris {u} melompat {:.1}", y - t)
+                    }
+                }
+                tadi = l.iter().map(|x| (x.0, x.1)).collect();
+                n += 10.0
+            }
+        }
+        assert!(tampil[0].kini(n).0[..3].iter().zip([100.0, 1.0, 1.0]).all(|(a, b)| (a - b).abs() < 0.01))
     }
 }

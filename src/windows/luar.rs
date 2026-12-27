@@ -3,10 +3,12 @@ use crate::data::{catat, sistem};
 use crate::jendela::{self, NAMA};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 #[cfg(feature = "uji")]
 use std::sync::atomic::{AtomicU8, Ordering};
 use windows::core::{w, Result, HSTRING, PCWSTR};
 use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Dwm::{DwmGetCompositionTimingInfo, DWM_TIMING_INFO};
 use windows::Win32::Graphics::Gdi::{CreateBitmap, DeleteObject};
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
@@ -28,6 +30,31 @@ pub fn tenang() -> bool {
     let mut y = BOOL(1);
     let r = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut y as *mut _ as *mut _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
     r.is_ok() && !y.as_bool()
+}
+/// Waktu layar menyapu gambar berikutnya, paling cepat 60 kali sedetik.
+pub fn sapuan_berikut(dari: Instant) -> Option<Instant> {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn QueryPerformanceCounter(n: *mut i64) -> i32;
+        fn QueryPerformanceFrequency(n: *mut i64) -> i32;
+    }
+    let mut d = DWM_TIMING_INFO { cbSize: std::mem::size_of::<DWM_TIMING_INFO>() as u32, ..Default::default() };
+    let (mut kini, mut laju) = (0, 0);
+    unsafe {
+        DwmGetCompositionTimingInfo(None, &mut d).ok()?;
+        QueryPerformanceFrequency(&mut laju);
+        QueryPerformanceCounter(&mut kini)
+    };
+    let (sapu, jeda) = (d.qpcVBlank as i64, d.qpcRefreshPeriod as i64);
+    if laju < 1000 || jeda < laju / 1000 || jeda > laju / 20 {
+        return None;
+    }
+    let sekarang = Instant::now();
+    let mulai = kini - (sekarang - dari).as_nanos() as i64 * laju / 1_000_000_000;
+    let batas = mulai + laju / 60 - jeda / 2;
+    let dasar = sapu + laju / 1000;
+    let t = dasar + (batas - dasar + jeda - 1).div_euclid(jeda) * jeda;
+    Some(sekarang + Duration::from_nanos((t - kini).max(0) as u64 * 1_000_000_000 / laju as u64))
 }
 pub fn terjaga(y: bool) {
     #[link(name = "kernel32")]

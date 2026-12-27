@@ -218,8 +218,14 @@ pub fn sandi(s: &str) -> String {
 #[cfg(feature = "uji")]
 pub fn irama(sebagian: bool, d: std::time::Duration) {
     static N: Mutex<Option<(Instant, [u32; 2], [f32; 2])>> = Mutex::new(None);
+    static J: Mutex<(Option<Instant>, Vec<f32>)> = Mutex::new((None, vec![]));
     if std::env::var_os("HALO_UJI_IRAMA").is_none() {
         return;
+    }
+    let mut j = kunci(&J);
+    let kini = Instant::now() - d;
+    if let Some(t) = j.0.replace(kini) {
+        j.1.push((kini - t).as_secs_f32() * 1000.0)
     }
     let mut g = kunci(&N);
     let (t, n, w) = g.get_or_insert((Instant::now(), [0; 2], [0.0; 2]));
@@ -228,6 +234,10 @@ pub fn irama(sebagian: bool, d: std::time::Duration) {
     if t.elapsed().as_secs() >= 2 {
         let s = t.elapsed().as_secs_f32();
         println!("irama: penuh {:.0}/dtk {:.2} ms, sebagian {:.0}/dtk {:.2} ms", n[0] as f32 / s, w[0] / n[0].max(1) as f32, n[1] as f32 / s, w[1] / n[1].max(1) as f32);
+        let mut l = std::mem::take(&mut j.1);
+        l.sort_by(f32::total_cmp);
+        let di = |q: f32| l[((l.len() - 1) as f32 * q) as usize];
+        println!("jarak bingkai: 5% {:.1}, tengah {:.1}, 95% {:.1}, terlama {:.1} ms; di atas 25 ms: {}", di(0.05), di(0.5), di(0.95), di(1.0), l.iter().filter(|x| **x > 25.0).count());
         *g = None
     }
 }
