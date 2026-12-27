@@ -1,5 +1,4 @@
 // Soloist: pemutar resmi Spotify tanpa tampilan, jadi lagu bisa jalan tanpa aplikasi Spotify dan tanpa mesin web.
-// Programnya diunduh langsung dari Spotify, dinyalakan dan dimatikan bersama Halofy, dan disuruh lewat WebSocket di laptop ini saja.
 use crate::data::{agen, catat, kini as jam_kini, kunci, sistem, Data};
 use crate::penjaga::{asli, ikat, proses, PROGRAM, SUMBER};
 use crate::pusat::Pusat;
@@ -14,25 +13,19 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// Nama yang muncul di daftar perangkat Spotify.
 pub const ALAT: &str = "Halofy";
 /// Soloist berhenti jalan 90 hari sesudah dibuat; diganti jauh sebelum itu.
 const GANTI: i64 = 60;
 
-// ---------- keadaan ----------
 #[derive(Clone, Default)]
 pub struct Keadaan {
-    /// Soloist sudah tersambung ke akun.
     pub masuk: bool,
-    /// Halofy yang sedang dipakai memutar, bukan HP atau alat lain.
     pub aktif: bool,
     pub main: bool,
     pub uri: String,
-    /// Playlist atau album tempat lagu ini, dan namanya.
     pub asal: String,
     pub nama_asal: String,
     pub salah: String,
-    /// Sudah ada kabar dari Soloist soal akunnya.
     pub tahu: bool,
     pub judul: String,
     artis: String,
@@ -41,7 +34,6 @@ pub struct Keadaan {
     lama: i64,
     pos: i64,
     at: i64,
-    /// Sedang dimuat: tetap dianggap jalan, tapi posisinya diam.
     muat: bool,
     acak: bool,
     ulang: u8,
@@ -49,20 +41,16 @@ pub struct Keadaan {
 }
 static K: Mutex<Option<Keadaan>> = Mutex::new(None);
 static NYALA: AtomicBool = AtomicBool::new(false);
-/// Berganti tiap Soloist dinyalakan atau dimatikan, jadi utas yang lama tahu harus berhenti.
 static JALAN: AtomicU32 = AtomicU32::new(0);
-/// Cuma melihat-lihat dan mencari: akunnya tidak bisa memutar lagu, jadi Soloist tidak dinyalakan sama sekali.
 static LIHAT: AtomicBool = AtomicBool::new(false);
 pub const PREMIUM: &str = "Playing music here needs Spotify Premium. You can still browse and search.";
 static HIDUP: AtomicBool = AtomicBool::new(false);
-/// Nomor giliran penjaga terakhir, ditambah satu; 0 berarti belum pernah.
 static PENJAGA: AtomicU32 = AtomicU32::new(0);
 static PID: AtomicU32 = AtomicU32::new(0);
 static PINTU: AtomicU32 = AtomicU32::new(0);
 static BANGUN: Mutex<Option<Sender<String>>> = Mutex::new(None);
 static NOMOR: Mutex<Option<String>> = Mutex::new(None);
 
-/// Benar kalau Halofy memutar lagu sendiri, tanpa aplikasi Spotify.
 pub fn nyala() -> bool {
     NYALA.load(Relaxed)
 }
@@ -108,11 +96,9 @@ pub fn ada_kunci() -> bool {
 pub fn lupa_kunci() {
     let _ = std::fs::remove_file(rumah().join("berkunci"));
 }
-/// Dibaca sekali waktu program dibuka.
 pub fn siapkan() {
     let s = std::fs::read_to_string(sistem().join("setelan.json")).unwrap_or_default();
     let v: Value = serde_json::from_str(&s).unwrap_or_default();
-    // Di Mac dan Linux tidak ada pilihan lain.
     NYALA.store(v["mesin"] == "soloist" || !cfg!(windows), Relaxed);
     atur_lihat(v["lihat"] == true);
     if nyala() {
@@ -120,8 +106,6 @@ pub fn siapkan() {
     }
 }
 
-// ---------- memasang ----------
-/// Ambil satu berkas dari unduhannya: zip di Windows, tar.gz di Mac dan Linux.
 #[cfg(unix)]
 fn ambil_isi(b: &[u8], nama: &str) -> Option<Vec<u8>> {
     let mut t = vec![];
@@ -130,7 +114,6 @@ fn ambil_isi(b: &[u8], nama: &str) -> Option<Vec<u8>> {
     let mut i = 0;
     while let Some(k) = t.get(i..i + 512).filter(|k| k[0] != 0) {
         let n = usize::from_str_radix(&teks(&k[124..136]), 8).ok()?;
-        // Berkas biasa saja; tautan dan folder dilewati.
         if [b'0', 0].contains(&k[156]) && teks(&k[..100]).rsplit('/').next() == Some(nama) {
             return t.get(i + 512..i + 512 + n).map(|x| x.to_vec());
         }
@@ -167,21 +150,18 @@ fn ambil_isi(b: &[u8], nama: &str) -> Option<Vec<u8>> {
     }
     None
 }
-/// Hari sejak 1970 dari tulisan 20261225.
 fn hari(s: &str) -> Option<i64> {
     let n: i64 = s.parse().ok().filter(|_| s.len() == 8)?;
     let (y, m, d) = (n / 10_000, n / 100 % 100, n % 100);
     let (y, m) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
     Some(y * 365 + y / 4 - y / 100 + y / 400 + (m * 306 + 5) / 10 + d - 1 - 719_468)
 }
-/// Umur program dalam hari, dibaca dari `--version`: "soloist 2.1.1.15 build 1798200080 (20261225) ...".
 fn umur(f: &Path) -> Option<i64> {
     let o = proses(f).arg("--version").stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
     let t = String::from_utf8_lossy(&o.stdout).into_owned();
     let h = t.split('(').find_map(|x| hari(x.split(')').next()?))?;
     Some(jam_kini() / 86_400_000 - h)
 }
-/// Kenapa programnya tidak mau jalan. Di Linux biasanya ada pustaka yang belum terpasang.
 fn sebab(f: &Path) -> String {
     match proses(f).arg("--version").stdin(Stdio::null()).output() {
         Err(e) => format!("tidak bisa dijalankan: {e}"),
@@ -197,15 +177,12 @@ fn sebab(f: &Path) -> String {
         }
     }
 }
-/// Berapa detik yang lalu programnya diunduh.
 fn diunduh() -> u64 {
     std::fs::metadata(program()).ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).map_or(0, |t| t.as_secs())
 }
-/// Unduh dari server Spotify, periksa tanda tangannya, lalu pasang.
 pub fn pasang() -> Result<(), String> {
     let gagal = |e: String| {
         catat(format!("pasang Soloist: {e}"));
-        // Yang diawali tanda seru sudah ditulis untuk user.
         if let Some(t) = e.strip_prefix('!') {
             return t.into();
         }
@@ -237,7 +214,6 @@ fn pasang_dari(b: &[u8]) -> Result<(), String> {
     }
     r
 }
-/// Kunci pribadi dari halaman Soloist. Disimpan oleh Soloist sendiri; Halofy tidak mencatatnya.
 pub fn simpan_kunci(k: &str) -> Result<(), String> {
     if k.is_empty() || k.len() > 4096 || !k.bytes().all(|c| c.is_ascii_graphic()) {
         return Err("That key has characters that don't belong. Copy it again from Spotify's page.".into());
@@ -261,7 +237,6 @@ pub fn simpan_kunci(k: &str) -> Result<(), String> {
         }
     }
 }
-/// Lupakan akun dan kuncinya. Programnya ditinggal supaya tidak perlu diunduh lagi.
 pub fn keluar() {
     berhenti();
     for f in ["data", "cache"] {
@@ -270,7 +245,6 @@ pub fn keluar() {
     let _ = std::fs::remove_file(rumah().join("berkunci"));
 }
 
-// ---------- menjalankan ----------
 fn volume_lama() -> u8 {
     std::fs::read_to_string(rumah().join("volume")).ok().and_then(|x| x.trim().parse().ok()).filter(|v| *v <= 100).unwrap_or(70)
 }
@@ -284,14 +258,11 @@ pub fn berhenti() {
     }
     *kunci(&K) = None;
 }
-/// Nyalakan Soloist dan jaga supaya tetap jalan.
 pub fn mulai() {
-    // Tanpa kunci, Soloist tidak akan bisa apa-apa.
     if melihat() || !ada_kunci() && !cfg!(feature = "uji") {
         return;
     }
     let no = JALAN.load(Relaxed);
-    // Yang dicegah cuma dua kali dinyalakan. Yang lama masih menutup diri: yang baru menunggu gilirannya.
     if PENJAGA.swap(no + 1, Relaxed) == no + 1 {
         return;
     }
@@ -320,7 +291,7 @@ pub fn mulai() {
             let kode = r.err().flatten();
             catat(format!("Soloist berhenti ({kode:?}), percobaan {gagal}"));
             if kode == Some(10) && diunduh() > 3600 {
-                let _ = pasang(); // sudah lewat 90 hari
+                let _ = pasang();
             }
             ubah(|k| {
                 *k = Keadaan { salah: if gagal > 2 { "The player keeps stopping. Check your Soloist key, then try again.".into() } else { String::new() }, ..Default::default() }
@@ -336,14 +307,17 @@ pub fn mulai() {
         HIDUP.store(false, Relaxed)
     });
 }
-/// Satu kali jalan, sampai Soloist berhenti atau diminta berhenti. Galatnya berisi kode keluarnya.
+pub const RATA: [&str; 5] = ["Auto", "Off", "Quiet", "Normal", "Loud"];
+fn rata() -> String {
+    let v: Value = std::fs::read_to_string(sistem().join("setelan.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    RATA[(v["rata"].as_u64().unwrap_or(0) as usize).min(RATA.len() - 1)].to_lowercase()
+}
 fn sekali(batal: &dyn Fn() -> bool) -> Result<(), Option<i32>> {
     #[cfg(feature = "uji")]
     if let Some(p) = std::env::var("HALO_UJI_SOLOIST").ok().and_then(|p| p.parse().ok()) {
         PINTU.store(p, Relaxed);
         return dengar(p as u16, &mut || !batal()).map_err(|_| None);
     }
-    // Yang terbaru dari Spotify pun bisa sudah tua, jadi paling sering diunduh sekali sehari.
     if !terpasang() || diunduh() > 86_400 && umur(&program()).is_none_or(|u| u >= GANTI) {
         let r = pasang();
         if !terpasang() {
@@ -355,10 +329,9 @@ fn sekali(batal: &dyn Fn() -> bool) -> Result<(), Option<i32>> {
     for f in ["ws.port", "ws.addr"] {
         let _ = std::fs::remove_file(d.join("data").join(f));
     }
-    // Yang dicetak Soloist disimpan di laptop ini saja, ditimpa tiap kali dinyalakan.
     let log = std::fs::File::create(d.join("soloist.log")).map_err(|_| None)?;
     let mut p = proses(program())
-        .args(["--device-name", ALAT, "--ws", "127.0.0.1:0", "--cache-size", "500", "--initial-volume", &volume_lama().to_string(), "--data-dir"])
+        .args(["--device-name", ALAT, "--ws", "127.0.0.1:0", "--cache-size", "100", "--initial-volume", &volume_lama().to_string(), "--volume-normalization", &rata(), "--data-dir"])
         .arg(d.join("data"))
         .arg("--cache-dir")
         .arg(d.join("cache"))
@@ -408,7 +381,6 @@ fn sekali(batal: &dyn Fn() -> bool) -> Result<(), Option<i32>> {
     r
 }
 
-// ---------- WebSocket ----------
 struct Kabel {
     s: TcpStream,
     b: Vec<u8>,
@@ -435,7 +407,6 @@ impl Kabel {
             k.isap()?
         }
     }
-    /// Baca apa yang ada. Tidak ada kabar selama 1,5 detik bukan kesalahan.
     fn isap(&mut self) -> std::io::Result<()> {
         let mut b = [0u8; 16_384];
         match self.s.read(&mut b) {
@@ -466,7 +437,6 @@ impl Kabel {
         o.extend(isi.iter().enumerate().map(|(i, x)| x ^ m[i % 4]));
         self.s.write_all(&o)
     }
-    /// Pesan berikutnya yang sudah lengkap, kalau ada.
     fn pesan(&mut self) -> std::io::Result<Option<Value>> {
         let mut teks = vec![];
         let mut i = 0;
@@ -501,7 +471,6 @@ impl Kabel {
         }
     }
 }
-/// (potongan terakhir, jenis, letak isi, panjang isi)
 fn kepala(b: &[u8]) -> Option<(bool, u8, usize, usize)> {
     let (a, n) = (*b.first()?, *b.get(1)? as usize);
     let (awal, n) = match n & 127 {
@@ -518,7 +487,6 @@ fn dengar(pintu: u16, lanjut: &mut dyn FnMut() -> bool) -> std::io::Result<()> {
         while let Some(v) = k.pesan()? {
             let dulu = keadaan().masuk;
             olah(&v, &mut selisih);
-            // Baru tersambung ke akun: minta keadaan lengkapnya, jangan menunggu dikabari.
             if !dulu && keadaan().masuk {
                 k.kirim(1, br#"{"type":"command","command":"get_state"}"#)?
             }
@@ -527,7 +495,6 @@ fn dengar(pintu: u16, lanjut: &mut dyn FnMut() -> bool) -> std::io::Result<()> {
     }
     Ok(())
 }
-/// Suruh Soloist, lalu tunggu jawabannya. `harap` = jenis jawaban; kosong berarti cukup diterima.
 fn tanya(v: &Value, harap: &str) -> Result<Value, String> {
     const PUTUS: &str = "The player isn't running. Wait a moment, then try again.";
     let p = PINTU.load(Relaxed) as u16;
@@ -574,7 +541,6 @@ pub fn siap() -> Result<(), String> {
     Err(if !k.salah.is_empty() { k.salah } else if PINTU.load(Relaxed) == 0 { "The player is still starting. Try again in a moment.".into() } else { BELUM.into() })
 }
 
-// ---------- kabar dari Soloist ----------
 fn nama(e: &Value) -> String {
     e["decorations"]["identity"]["name"].as_str().unwrap_or("").into()
 }
@@ -595,7 +561,6 @@ fn posisi(k: &mut Keadaan, p: &Value, baru: bool, selisih: &mut i64) {
         k.muat = k.main && v == 0.0
     }
     k.pos = pos as i64;
-    // Kecepatan 0 berarti posisinya tidak bergerak, jadi dihitung dari sekarang.
     k.at = if at == 0 || p["speed"].as_f64() == Some(0.0) { kini } else { (at + geser).min(kini) }
 }
 fn barang(k: &mut Keadaan, e: &Value) {
@@ -604,7 +569,6 @@ fn barang(k: &mut Keadaan, e: &Value) {
     k.uri = u.into();
     k.judul = nama(e);
     let induk = nama(&d["parent"]["entity"]);
-    // Podcast dikenali dari artisnya yang kosong, sama seperti kabar dari aplikasi Spotify.
     k.artis = d["creators"].as_array().into_iter().flatten().map(|x| nama(&x["entity"])).filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ");
     if e["entity_type"] == "episode" {
         k.artis.clear()
@@ -634,7 +598,6 @@ fn diam(k: &mut Keadaan, y: bool) {
     }
 }
 fn status(k: &mut Keadaan, s: &str) {
-    // Lagu yang masih dimuat tetap dianggap jalan supaya tombolnya tidak berkedip.
     k.main = s == "playing" || s == "buffering" && k.main;
     diam(k, s == "buffering")
 }
@@ -655,16 +618,13 @@ fn asal(k: &mut Keadaan, e: &Value) {
         (k.asal, k.nama_asal) = (web::SUKA.into(), "Liked Songs".into())
     }
 }
-/// Liked Songs dikirim sebagai daftar lagu lepas, jadi asalnya harus diingat sendiri.
 static DARI_SUKA: AtomicBool = AtomicBool::new(false);
 pub fn dari_suka(y: bool) {
     DARI_SUKA.store(y, Relaxed)
 }
-/// Lagunya keluar dari laptop ini, bukan dari HP atau speaker lain.
 pub fn di_sini() -> bool {
     !nyala() || keadaan().aktif
 }
-/// Asal lagunya berganti sejak terakhir ditanya, walau lagunya sama.
 pub fn asal_baru() -> bool {
     static LALU: Mutex<String> = Mutex::new(String::new());
     let a = keadaan().asal;
@@ -695,7 +655,6 @@ fn olah(v: &Value, selisih: &mut i64) {
             let s = v["status"].as_str().unwrap_or("");
             status(k, s);
             posisi(k, &v["position"], false, selisih);
-            // Kadang kecepatannya sudah 1 padahal lagunya masih dimuat.
             if s == "buffering" && k.main && !k.muat {
                 (k.muat, k.at) = (true, jam_kini())
             }
@@ -709,14 +668,12 @@ fn olah(v: &Value, selisih: &mut i64) {
     })
 }
 
-// ---------- dipakai web.rs ----------
 pub fn nomor_alat() -> Option<String> {
     kunci(&NOMOR).clone()
 }
 pub fn lupa_alat() {
     *kunci(&NOMOR) = None
 }
-/// Nomor alat Halofy di akun ini; sesudah dinyalakan butuh beberapa detik sampai Spotify mengenalnya.
 pub fn cari_alat() -> Result<String, String> {
     if melihat() {
         return Err(PREMIUM.into());
@@ -735,7 +692,6 @@ pub fn cari_alat() -> Result<String, String> {
     }
     Err("Spotify doesn't see Halofy on this account. Make sure you picked it while logged in to the same account.".into())
 }
-/// Lirik dan cover dua lagu berikutnya disiapkan di memori, jadi begitu diputar langsung tampil. Yang sudah siap tidak diunduh lagi.
 pub fn siapkan_lanjut() {
     for (d, g) in sesudah() {
         std::thread::spawn(move || (cover::spotify(&g, false), cover::spotify(&g, true)).0.is_some());
@@ -757,11 +713,9 @@ fn sesudah() -> Vec<(Data, String)> {
         .filter(|(d, _)| !d.artist.is_empty() && d.end > 0)
         .collect()
 }
-/// Antrean dalam bentuk `queue list`.
 pub fn antre() -> Result<Value, String> {
     let v = tanya(&json!({"command": "get_queue", "limit": 40}), "queue_changed")?;
     let l = v["upcoming"].as_array().cloned().unwrap_or_default();
-    // Soloist cuma menamai beberapa lagu pertama; sisanya dilengkapi dari akun.
     let polos: Vec<&str> = l.iter().filter(|x| nama(&x["item"]).is_empty()).filter_map(|x| x["item"]["uri"].as_str()).filter(|u| u.starts_with("spotify:track:")).take(30).collect();
     let kenal = if polos.is_empty() { Value::Null } else { web::jalankan(&[&["lookup"][..], &polos].concat()).unwrap_or_default() };
     let o: Vec<Value> = l
@@ -787,7 +741,6 @@ pub fn kini() -> Value {
 pub fn gambar_kini() -> String {
     keadaan().gambar
 }
-/// Volume yang berubah sejak terakhir ditanya, misalnya diatur dari HP.
 pub fn volume_baru() -> Option<u8> {
     static LALU: AtomicU32 = AtomicU32::new(999);
     volume().filter(|v| LALU.swap(*v as u32, Relaxed) != *v as u32)
@@ -796,7 +749,6 @@ pub fn volume() -> Option<u8> {
     Some(keadaan()).filter(|k| k.masuk).map(|k| k.volume)
 }
 
-// ---------- pengganti pembaca Spotify ----------
 impl Keadaan {
     fn data(&self, cover: i64) -> Data {
         if !self.masuk || self.judul.is_empty() {
@@ -807,7 +759,6 @@ impl Keadaan {
             artist: self.artis.clone(),
             title: self.judul.clone(),
             album: self.album.clone(),
-            // Posisi 0 dari aplikasi Spotify berarti "belum bunyi"; kabar Soloist tidak begitu.
             pos: self.pos.max(1),
             at: self.at,
             muat: self.muat && self.main,
@@ -850,7 +801,6 @@ fn tombol(c: &str) {
         }
     }
 }
-/// Cover beberapa lagu berikutnya diunduh duluan, supaya waktu dilompati langsung tampil.
 fn siapkan_cover(u: &str) {
     std::thread::sleep(Duration::from_millis(500));
     if keadaan().gambar != u {
@@ -868,7 +818,6 @@ fn siapkan_cover(u: &str) {
         }
     }
 }
-/// Teruskan kabar Soloist ke jendela selama mode ini nyala.
 pub fn putar(p: &Pusat, rx: &Receiver<String>) {
     type Cover = Arc<Mutex<Option<(String, Arc<Vec<u8>>)>>>;
     let tx = kunci(&p.tombol).clone();
@@ -886,7 +835,7 @@ pub fn putar(p: &Pusat, rx: &Receiver<String>) {
                     for i in 0..4 {
                         std::thread::sleep(Duration::from_secs(i * 3));
                         if keadaan().gambar != u {
-                            return; // lagunya sudah ganti
+                            return;
                         }
                         if let Some(b) = cover::spotify(&u, false) {
                             *kunci(&c) = Some((u.clone(), b));
@@ -942,10 +891,8 @@ mod tes {
     fn jam_disamakan() {
         let (mut k, mut s) = (Keadaan::default(), i64::MAX);
         let kini = jam_kini();
-        // Jam Soloist 3 detik lebih cepat: posisinya tidak boleh dianggap dari masa depan.
         posisi(&mut k, &json!({"position_ms": 1000, "timestamp_ms": kini + 3000, "speed": 1.0}), false, &mut s);
         assert!((k.at - kini).abs() < 50 && (s + 3000).abs() < 50);
-        // Kabar lama waktu baru tersambung tetap memakai jamnya sendiri.
         let mut s = i64::MAX;
         posisi(&mut k, &json!({"position_ms": 1000, "timestamp_ms": kini - 60_000, "speed": 1.0}), false, &mut s);
         assert!((k.at - (kini - 60_000)).abs() < 5);
@@ -957,7 +904,6 @@ mod tes {
         let kini = jam_kini();
         posisi(&mut k, &json!({"position_ms": 20_000, "timestamp_ms": kini - 5000, "speed": 1.0}), true, &mut 0);
         assert!((maju(&k) - 25_000).abs() < 60);
-        // Internet tersendat: posisinya diam di tempat, lalu lanjut dari situ.
         status(&mut k, "buffering");
         assert!(k.main && k.muat);
         let p = maju(&k);
@@ -965,12 +911,10 @@ mod tes {
         assert_eq!(maju(&k), p);
         status(&mut k, "playing");
         assert!(!k.muat && (maju(&k) - p).abs() < 40);
-        // Kecepatan 0 di kabar posisi berarti sama.
         posisi(&mut k, &json!({"position_ms": 0, "timestamp_ms": kini, "speed": 0.0}), false, &mut s);
         assert!(k.muat && maju(&k) == 0);
         posisi(&mut k, &json!({"position_ms": 0, "timestamp_ms": jam_kini(), "speed": 1.0}), true, &mut s);
         assert!(!k.muat);
-        // Dijeda bukan dimuat.
         status(&mut k, "paused");
         posisi(&mut k, &json!({"position_ms": 900, "timestamp_ms": kini, "speed": 0.0}), false, &mut s);
         assert!(!k.main && !k.muat)
@@ -983,7 +927,6 @@ mod tes {
         pasang_dari(&b).unwrap();
         assert!(asli(&program()) && umur(&program()).is_some_and(|u| (-1..90).contains(&u)));
         assert!(cfg!(target_os = "linux") || !asli(&std::env::current_exe().unwrap()));
-        // Diubah satu huruf saja sudah ditolak. Di Linux Spotify tidak menandatangani programnya.
         let mut r = std::fs::read(program()).unwrap();
         r[100_000] ^= 1;
         let p = rumah().join("rusak.exe");

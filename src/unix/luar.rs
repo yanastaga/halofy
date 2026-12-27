@@ -7,11 +7,9 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::Instant;
 
-/// Keluaran satu perintah singkat; kosong kalau gagal.
 fn tanya(f: &str, a: &[&str]) -> String {
     Command::new(f).args(a).stdin(Stdio::null()).stderr(Stdio::null()).output().ok().filter(|o| o.status.success()).map_or(String::new(), |o| String::from_utf8_lossy(&o.stdout).trim().to_string())
 }
-/// Jalankan tanpa menunggu. Benar kalau programnya ada.
 fn jalan(f: &str, a: &[&str]) -> bool {
     match Command::new(f).args(a).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
         Ok(mut p) => {
@@ -26,8 +24,6 @@ pub fn rumah_data() -> PathBuf {
     std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| std::env::home_dir().unwrap_or_default().join(".local/share"))
 }
 
-// ---------- setelan sistem ----------
-/// (tema terang, animasi dikurangi). Diingat sebentar, karena bertanya berarti menjalankan program lain.
 fn setelan() -> (bool, bool) {
     static INGAT: Mutex<Option<(Instant, (bool, bool))>> = Mutex::new(None);
     let mut g = kunci(&INGAT);
@@ -54,7 +50,6 @@ pub fn terang() -> bool {
 pub fn tenang() -> bool {
     setelan().1
 }
-/// Komputer tidak boleh tidur sendiri selama musiknya jalan. Layarnya tetap boleh mati.
 pub fn terjaga(y: bool) {
     static P: Mutex<Option<Child>> = Mutex::new(None);
     let mut g = kunci(&P);
@@ -66,7 +61,6 @@ pub fn terjaga(y: bool) {
         let _ = p.wait();
         return;
     }
-    // Dua-duanya berhenti sendiri kalau Halofy hilang.
     let mut c = if cfg!(target_os = "macos") {
         let mut c = Command::new("caffeinate");
         c.args(["-i", "-w"]).arg(std::process::id().to_string());
@@ -81,7 +75,6 @@ pub fn terjaga(y: bool) {
     *g = c.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()
 }
 
-// ---------- ikut menyala ----------
 #[cfg(target_os = "linux")]
 fn berkas_mulai() -> PathBuf {
     std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| std::env::home_dir().unwrap_or_default().join(".config")).join("autostart/halofy.desktop")
@@ -90,17 +83,14 @@ fn berkas_mulai() -> PathBuf {
 fn berkas_mulai() -> PathBuf {
     std::env::home_dir().unwrap_or_default().join("Library/LaunchAgents/io.github.yanastaga.halofy.plist")
 }
-/// Alamat Halofy sendiri. Di dalam AppImage, yang dipakai berkas AppImage-nya.
 fn program() -> PathBuf {
     std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok()).unwrap_or_default()
 }
-/// Isi berkas .desktop di Linux.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn lembar_menu(tambahan: &str) -> String {
     let p = program().display().to_string().replace('\\', "\\\\").replace('"', "\\\"").replace('`', "\\`").replace('$', "\\$").replace('%', "%%");
     format!("[Desktop Entry]\nType=Application\nName=Halofy\nComment=A glass music player for Spotify Premium\nExec=\"{p}\"{tambahan}\nIcon=halofy\nTerminal=false\nCategories=AudioVideo;Audio;Player;\nStartupWMClass=halofy\n")
 }
-/// 0 = tidak, 1 = dengan jendelanya, 2 = di tray saja.
 pub fn otomatis() -> usize {
     std::fs::read_to_string(berkas_mulai()).map_or(0, |t| 1 + t.contains("--di-tray") as usize)
 }
@@ -120,8 +110,6 @@ pub fn atur_otomatis(i: usize) -> bool {
     f.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::write(&f, isi)).is_ok()
 }
 
-// ---------- tray ----------
-/// Yang bisa dipilih di menu tray.
 #[cfg_attr(windows, allow(dead_code))]
 pub const MENU: [(u8, &str); 5] = [(1, "Show or hide Halofy"), (2, "Play or pause"), (3, "Next"), (4, "Previous"), (5, "Quit")];
 #[cfg(target_os = "linux")]
@@ -139,7 +127,6 @@ mod tray {
             jendela::NAMA.into()
         }
         fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-            // Urutannya ARGB, warnanya tidak dikalikan kepekatan.
             let Ok(g) = image::load_from_memory(include_bytes!("../../ikon.png")) else { return vec![] };
             [22, 48].map(|u| {
                 let g = g.resize_exact(u, u, image::imageops::FilterType::Triangle).into_rgba8();
@@ -155,7 +142,6 @@ mod tray {
         }
     }
     pub fn pasang(y: bool) {
-        // Bertanya ke desktop bisa lama, jadi tidak di utas jendela.
         std::thread::spawn(move || {
             let mut g = kunci(&BAKI);
             if !y {
@@ -163,7 +149,6 @@ mod tray {
                     h.shutdown().wait()
                 }
             } else if g.is_none() {
-                // Gagal berarti desktopnya tidak punya tempat ikon (GNOME tanpa ekstensi): tombol X tetap menutup Halofy.
                 match Baki.spawn() {
                     Ok(h) => *g = Some(h),
                     Err(e) => crate::data::catat(format!("tray: {e}")),
@@ -218,8 +203,6 @@ pub fn ada_baki() -> bool {
     tray::ada()
 }
 
-// ---------- membuka program lain ----------
-/// Buka halaman setelan suara.
 pub fn setelan_suara() {
     if cfg!(target_os = "macos") {
         jalan("open", &["x-apple.systempreferences:com.apple.Sound-Settings.extension"]);
@@ -230,22 +213,18 @@ pub fn setelan_suara() {
         crate::data::catat("setelan suara tidak ditemukan")
     }
 }
-/// Buka aplikasi yang mengurus alamat ini. Benar kalau ada.
 pub fn buka_aplikasi(u: &str) -> bool {
     let f = if cfg!(target_os = "macos") { "open" } else if cfg!(target_os = "linux") { "xdg-open" } else { return false };
     Command::new(f).arg(u).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
 }
-/// Buka alamat web di browser. Selain http dan https ditolak.
 pub fn buka_web(u: &str) {
     if (u.starts_with("https://") || u.starts_with("http://")) && !u.contains(|c: char| c.is_control() || c.is_whitespace() || c == '"') {
         let _ = if cfg!(target_os = "macos") { jalan("open", &[u]) } else if cfg!(windows) { jalan("rundll32", &["url.dll,FileProtocolHandler", u]) } else { jalan("xdg-open", &[u]) };
     }
 }
-/// Kabar penting sewaktu jendelanya belum atau tidak bisa dibuka.
 pub fn pesan(t: &str) {
     eprintln!("{t}");
     if cfg!(target_os = "macos") {
-        // Teksnya dikirim sebagai argumen, bukan disisipkan ke naskahnya.
         tanya("osascript", &["-e", "on run a", "-e", "display alert \"Halofy\" message (item 1 of a)", "-e", "end run", t]);
     } else if cfg!(target_os = "linux") && !Command::new("zenity").args(["--info", "--title=Halofy", "--no-markup", "--text", t]).status().is_ok_and(|s| s.success()) {
         jalan("notify-send", &["Halofy", t]);
@@ -265,7 +244,6 @@ pub fn pilih_gambar() -> Option<PathBuf> {
     (!t.is_empty()).then(|| t.into())
 }
 
-// ---------- perintah dari terminal ----------
 #[cfg(unix)]
 mod pintu {
     use super::*;
@@ -274,11 +252,9 @@ mod pintu {
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::sync::mpsc::channel;
     use std::time::Duration;
-    /// Foldernya cuma bisa dibuka pemilik akun komputer ini, jadi program milik orang lain tidak bisa menyuruh Halofy.
     fn alamat() -> PathBuf {
         sistem().join("halofy.sock")
     }
-    /// Suruh Halofy yang sedang terbuka. None kalau tidak ada.
     pub fn suruh(t: &str) -> Option<(u8, String)> {
         let mut s = UnixStream::connect(alamat()).ok()?;
         let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
@@ -312,7 +288,6 @@ mod pintu {
         }
     }
 }
-/// Benar kalau belum ada Halofy lain. Kalau sudah ada, yang itu dimunculkan.
 pub fn sendirian(diam: bool) -> bool {
     static KUNCI: Mutex<Option<std::fs::File>> = Mutex::new(None);
     let Ok(f) = std::fs::File::create(sistem().join("halofy.kunci")) else { return true };
@@ -326,20 +301,18 @@ pub fn sendirian(diam: bool) -> bool {
     pintu::buka();
     true
 }
-/// `halofy next` dan sejenisnya: diteruskan ke Halofy yang sedang terbuka. None = bukan perintah, buka seperti biasa.
 pub fn perintah(a: &[String]) -> Option<i32> {
     let satu = a.first()?;
     if ["--help", "help"].contains(&satu.as_str()) {
         println!("{}", crate::setara::BANTUAN);
         return Some(0);
     }
-    // macOS menambahkan -psn_… kalau programnya dibuka dari Finder.
     if satu.starts_with('-') {
         return None;
     }
     let Some((r, t)) = pintu::suruh(&a.join("\n")) else {
         if crate::setara::tautan(satu).is_some() {
-            return None; // dibuka dulu, lalu halamannya menyusul
+            return None;
         }
         println!("Halofy isn't running.");
         return Some(1);

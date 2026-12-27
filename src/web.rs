@@ -1,5 +1,4 @@
 // Data Spotify langsung dari akun lewat Web API resmi, dipakai kalau Halofy jalan tanpa aplikasi Spotify.
-// Bentuk jawabannya disamakan dengan spotify_cli, jadi halaman-halaman lain tidak perlu tahu datanya dari mana.
 use crate::data::{agen, catat, kunci, sandi};
 use crate::pusat::Pusat;
 use crate::{masuk, soloist};
@@ -8,12 +7,9 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// Liked Songs tidak punya alamat playlist di Web API, jadi diberi alamat sendiri yang cuma dikenal di sini.
 pub const SUKA: &str = "spotify:playlist:LikedSongsHalochord000";
 const BAGI: &str = "Spotify doesn't let other apps open this playlist. You can still play it.";
 
-// ---------- permintaan ----------
-/// Spotify membatasi jumlah permintaan. Kalau sudah kena batas, berhenti dulu sampai waktu yang diminta.
 static HENTI: Mutex<Option<Instant>> = Mutex::new(None);
 fn tertahan() -> Option<String> {
     let mut g = kunci(&HENTI);
@@ -102,7 +98,6 @@ fn suruh(cara: &str, jalur: &str, v: Option<Value>) -> Result<Value, String> {
     kirim(cara, jalur, v.as_ref().map_or(Isi::Kosong, Isi::Json)).map_err(|e| e.1)
 }
 
-// ---------- bentuk data ----------
 fn t<'a>(v: &'a Value, k: &str) -> &'a str {
     v[k].as_str().unwrap_or("")
 }
@@ -115,13 +110,11 @@ fn nomor(u: &str) -> &str {
 fn jenis(u: &str) -> &str {
     u.split(':').nth(1).unwrap_or("")
 }
-/// Gambar yang lebarnya paling dekat dengan 300 dari atas; playlist kadang tidak menyebut ukurannya.
 fn gambar(v: &Value) -> &str {
     let l = daftar(v);
     let w = |x: &Value| x["width"].as_u64().unwrap_or(640);
     l.iter().filter(|x| w(x) >= 200).min_by_key(|x| w(x)).or(l.first()).map_or("", |x| t(x, "url"))
 }
-/// Keterangan yang sudah pernah diterima, supaya tidak ditanyakan dua kali.
 static KENAL: Mutex<Option<HashMap<String, Value>>> = Mutex::new(None);
 fn kenal(u: &str) -> Option<Value> {
     kunci(&KENAL).as_ref()?.get(u).cloned()
@@ -140,7 +133,6 @@ pub fn lupa(u: &str) {
     }
     kunci(&META).retain(|x| x.1 != u)
 }
-/// Bentuk `lookup` untuk satu lagu, album, artis, playlist, podcast, atau episode.
 fn kenalkan(v: &Value) -> Value {
     let u = t(v, "uri");
     let j = jenis(u);
@@ -158,6 +150,13 @@ fn kenalkan(v: &Value) -> Value {
     isi("duration", v["duration_ms"].as_u64().map_or(Value::Null, |d| d.to_string().into()));
     isi("content_ratings", if v["explicit"] == true { json!(["EXPLICIT"]) } else { Value::Null });
     isi("release_date", [&v["release_date"], &induk["release_date"]].into_iter().find(|x| x.is_string()).cloned().unwrap_or_default());
+    let r = &v["resume_point"];
+    let sampai = r["resume_position_ms"].as_u64().unwrap_or(0);
+    if r["fully_played"] == true {
+        isi("progress", "Played".into())
+    } else if sampai > 0 {
+        isi("progress", format!("{} min left", v["duration_ms"].as_u64().unwrap_or(0).saturating_sub(sampai).div_ceil(60_000)).into())
+    }
     isi("genres", daftar(&v["genres"]).iter().filter_map(|x| x.as_str()).take(3).collect::<Vec<_>>().join(", ").into());
     let orang: Vec<Value> = daftar(&v["artists"]).iter().map(|a| json!({"uri": a["uri"], "name": a["name"]})).collect();
     let tipe = match t(v, "album_type") {
@@ -169,7 +168,6 @@ fn kenalkan(v: &Value) -> Value {
     json!({"uri": u, "type": tipe, "name": t(v, "name"), "image_url": g, "description": t(v, "description"), "contributors": orang, "metadata": m,
         "parent": if induk.is_object() { json!({"uri": induk["uri"], "name": induk["name"]}) } else { Value::Null }})
 }
-/// Satu baris daftar, dengan nama kolom seperti spotify_cli. `album` = album yang membungkusnya.
 fn baris(v: &Value, album: Option<&Value>) -> Option<Value> {
     let mut v = v.clone();
     if let (Some(a), true) = (album, v["album"].is_null()) {
@@ -200,7 +198,6 @@ fn banyak(v: &Value) -> Vec<Value> {
     daftar(v).iter().filter_map(|x| baris(x, None)).collect()
 }
 
-// ---------- pengganti spotify_cli ----------
 fn pilihan<'a>(a: &[&'a str], k: &str) -> Option<&'a str> {
     a.iter().position(|x| *x == k).and_then(|i| a.get(i + 1)).copied()
 }
@@ -210,7 +207,7 @@ fn angka(a: &[&str], k: &str, lain: usize) -> usize {
 pub fn jalankan(a: &[&str]) -> Result<Value, String> {
     match a {
         ["me", ..] => aku(),
-        ["search", q, ..] => cari(q, pilihan(a, "--type").unwrap_or("")),
+        ["search", q, ..] => cari(q, pilihan(a, "--type").unwrap_or(""), angka(a, "--offset", 0)),
         ["lookup", ..] => lihat(&a[1..].iter().take_while(|x| !x.starts_with("--")).copied().collect::<Vec<_>>()),
         ["playlist", "get", u, ..] if a.contains(&"--no-tracks") => meta(u),
         ["playlist", "get", u, ..] => isi(u, angka(a, "--offset", 0), angka(a, "--limit", 100)),
@@ -238,7 +235,6 @@ pub fn jalankan(a: &[&str]) -> Result<Value, String> {
     }
 }
 static A: Mutex<Option<(String, Value)>> = Mutex::new(None);
-/// Akunnya diganti: semua yang diingat dibuang.
 pub fn mulai_lagi() {
     *kunci(&A) = None;
     *kunci(&KENAL) = None;
@@ -255,13 +251,12 @@ fn aku() -> Result<Value, String> {
     *kunci(&A) = Some((k, o.clone()));
     Ok(o)
 }
-/// Satu jenis dicari 20 hasil, semua jenis sekaligus 10; sekali minta paling banyak 10.
-fn cari(q: &str, j: &str) -> Result<Value, String> {
+fn cari(q: &str, j: &str, awal: usize) -> Result<Value, String> {
     let q = sandi(q);
     let minta = |m: usize| ambil(&format!("search?q={q}&type={}&limit=10&offset={m}", if j.is_empty() { "track,artist,album,playlist,show,episode" } else { j }));
-    let mut l = vec![minta(0)?];
+    let mut l = vec![minta(awal)?];
     if !j.is_empty() && daftar(&l[0][format!("{j}s")]["items"]).len() == 10 {
-        l.extend(minta(10))
+        l.extend(minta(awal + 10))
     }
     let mut o = Map::new();
     for k in ["tracks", "artists", "albums", "playlists", "shows", "episodes"] {
@@ -277,7 +272,9 @@ fn lihat(l: &[&str]) -> Result<Value, String> {
         }
     }
     let mut minta: HashMap<&str, Vec<&str>> = HashMap::new();
-    for u in l.iter().filter(|u| kenal(u).is_none() && **u != SUKA) {
+    // Episode dari daftar tidak membawa nama podcastnya, jadi yang ditanyakan sendirian diambil lagi.
+    let tahu = |u: &str| kenal(u).is_some_and(|e| l.len() > 1 || jenis(u) != "episode" || e["parent"].is_object());
+    for u in l.iter().filter(|u| !tahu(u) && **u != SUKA) {
         minta.entry(jenis(u)).or_default().push(nomor(u))
     }
     for (j, id) in minta {
@@ -295,9 +292,7 @@ fn lihat(l: &[&str]) -> Result<Value, String> {
     Ok(json!({ "entities": l.iter().filter_map(|u| kenal(u)).collect::<Vec<_>>() }))
 }
 
-// ---------- isi playlist, album, podcast ----------
 static META: Mutex<Vec<(Instant, String, Value)>> = Mutex::new(Vec::new());
-/// Keterangan playlist tanpa isinya; dipakai ulang selama setengah menit.
 fn meta(u: &str) -> Result<Value, String> {
     if u == SUKA {
         return Ok(json!({"uri": SUKA, "name": "Liked Songs", "is_owned": true, "is_public": false, "owner": "", "description": ""}));
@@ -317,7 +312,6 @@ fn meta(u: &str) -> Result<Value, String> {
     g.push((Instant::now(), u.into(), o.clone()));
     Ok(o)
 }
-/// Ambil `n` baris mulai dari `m`, sepotong demi sepotong. Hasilnya barisnya dan jumlah seluruhnya.
 fn halaman(jalur: &str, m: usize, n: usize, maks: usize) -> Result<(Vec<Value>, usize), (u16, String)> {
     let (mut l, mut semua) = (vec![], usize::MAX);
     while l.len() < n && m + l.len() < semua {
@@ -402,7 +396,6 @@ fn koleksi() -> Result<Value, String> {
         })
         .collect();
     let mut l: Vec<Value> = p.iter().filter_map(|x| baris(x, None)).collect();
-    // Album, artis, dan podcast yang gagal dimuat tidak menghalangi playlistnya tampil.
     let bertanggal = |x: &Value, k: &str| {
         let mut b = baris(&x[k], None)?;
         b["added_at"] = x["added_at"].clone();
@@ -440,13 +433,11 @@ fn alat() -> Result<Value, String> {
         .collect();
     Ok(json!({ "devices": l }))
 }
-/// Nomor alat Halofy di akun ini. Kosong kalau Soloist belum masuk dengan akun yang sama.
 pub fn cari_alat() -> Result<Option<String>, String> {
     let v = ambil("me/player/devices")?;
     Ok(daftar(&v["devices"]).iter().find(|d| t(d, "name") == soloist::ALAT).map(|d| t(d, "id").to_string()).filter(|x| !x.is_empty()))
 }
 
-// ---------- mengubah playlist ----------
 fn tambah(u: &str, l: &[&str], ke: Option<usize>) -> Result<Value, String> {
     let mut v = json!({ "uris": l });
     if let Some(k) = ke {
@@ -460,7 +451,6 @@ fn alamat_di(u: &str, m: usize) -> Result<String, String> {
     let x = &v["items"][0];
     Ok(t(if x["item"].is_object() { &x["item"] } else { &x["track"] }, "uri").into())
 }
-/// Taruh lagu sebelum nomor `ke`; `dari` = nomor lamanya kalau dipindah. Lagu lain dan tanggalnya tidak tersentuh.
 pub fn susun(u: &str, l: &str, dari: Option<usize>, ke: usize) -> Result<String, String> {
     match dari {
         None => tambah(u, &[l], Some(ke))?,
@@ -474,32 +464,29 @@ pub fn susun(u: &str, l: &str, dari: Option<usize>, ke: usize) -> Result<String,
     Ok("{}".into())
 }
 static VERSI: Mutex<Vec<(String, String, bool)>> = Mutex::new(vec![]);
-/// Versi isi playlist menurut daftar koleksi terakhir, dan boleh diubah atau tidak.
 pub fn versi(u: &str) -> Option<(String, bool)> {
     kunci(&VERSI).iter().find(|x| x.0 == u).map(|x| (x.1.clone(), x.2))
 }
-/// Isinya baru diubah: versi yang tercatat sudah basi sampai daftar koleksi dibaca lagi.
 pub fn lupa_versi(u: &str) {
     if let Some(x) = kunci(&VERSI).iter_mut().find(|x| x.0 == u) {
         x.1.clear()
     }
 }
-/// Semua alamat lagu di satu playlist, urut.
 pub fn alamat_semua(u: &str) -> Result<Vec<String>, String> {
+    if u == SUKA || u.ends_with(":collection") {
+        return crate::cari::lagu_suka();
+    }
     let (l, _) = halaman(&format!("playlists/{}/items?additional_types=track,episode&fields=total,items(item(uri),track(uri))", nomor(u)), 0, 11_000, 100).map_err(|e| e.1)?;
     Ok(l.iter().map(|x| t(if x["item"].is_object() { &x["item"] } else { &x["track"] }, "uri").to_string()).collect())
 }
-/// Tempat kembaran lagu-lagu yang dibuang, sesudah semuanya terhapus: nomor barunya urut dari atas, dan lagunya.
 fn kembaran(l: &[String], n: &[usize]) -> Vec<(usize, String)> {
     let sisa = l.iter().enumerate().filter(|(i, _)| !n.contains(i)).map(|x| x.1);
     sisa.enumerate().filter(|(_, x)| n.iter().any(|i| l[*i] == **x)).map(|(i, x)| (i, x.clone())).collect()
 }
-/// Web API menghapus menurut alamat lagu, jadi semua kembarannya ikut hilang; kembarannya ditaruh lagi di tempatnya.
 fn buang(u: &str, n: usize) -> Result<Value, String> {
     let l = alamat_semua(u)?;
     buang_banyak(u, &l, &[n])
 }
-/// l = isi playlistnya sekarang, n = nomor yang dibuang.
 pub fn buang_banyak(u: &str, l: &[String], n: &[usize]) -> Result<Value, String> {
     if n.iter().any(|i| l.get(*i).is_none_or(|x| x.is_empty())) {
         return Err("This playlist just changed. Open it again first.".into());
@@ -539,7 +526,6 @@ fn satu(o: &Value) -> Result<Value, String> {
             let j = format!("playlists/{}", nomor(u));
             lupa(u);
             match kirim("PUT", &j, Isi::Json(&d)) {
-                // Sebagian akun menolak keterangan kosong; nama dan lainnya tetap disimpan.
                 Err((400, _)) if kosong => {
                     d.as_object_mut().map(|d| d.remove("description"));
                     suruh("PUT", &j, Some(d))?
@@ -563,8 +549,6 @@ pub fn rombongan(ops: &Value) -> Result<Vec<Value>, String> {
     daftar(ops).iter().map(satu).collect()
 }
 
-// ---------- beranda ----------
-/// Daily Mix dan sejenisnya tidak dibuka untuk aplikasi lain, jadi berandanya disusun dari yang sering didengar.
 pub fn beranda() -> Result<Value, String> {
     let r = std::thread::scope(|s| {
         ["me/top/tracks?limit=50&time_range=short_term", "me/top/artists?limit=20&time_range=medium_term", "me/player/recently-played?limit=50"].map(|j| s.spawn(move || ambil(j))).map(|x| x.join().unwrap_or(Err("Spotify isn't responding. Try again.".into())))
@@ -586,7 +570,6 @@ pub fn beranda() -> Result<Value, String> {
     Ok(json!({"lagu": baris_unik(banyak(&lagu["items"]), 18), "sering": sering, "artis": banyak(&artis["items"]), "terakhir": terakhir}))
 }
 
-// ---------- memutar ----------
 fn main(v: Value) -> Result<(), String> {
     let id = soloist::cari_alat()?;
     let r = suruh("PUT", &format!("me/player/play?device_id={}", sandi(&id)), Some(v.clone()));
@@ -601,14 +584,15 @@ fn main(v: Value) -> Result<(), String> {
 /// Liked Songs tidak bisa dimuat Soloist sebagai satu playlist, jadi lagunya dikirim sebagai daftar.
 fn suka(mulai: Option<&str>) -> Result<(), String> {
     let l = crate::cari::lagu_suka()?;
-    let i = mulai.and_then(|u| l.iter().position(|x| x == u)).unwrap_or(0);
-    let l: Vec<&String> = l[i..].iter().filter(|x| x.starts_with("spotify:track:")).take(500).collect();
+    let l: Vec<&String> = l.iter().filter(|x| x.starts_with("spotify:track:")).collect();
     if l.is_empty() {
         return Err("There are no songs to play.".into());
     }
-    main(json!({ "uris": l }))
+    let i = mulai.and_then(|u| l.iter().position(|x| *x == u)).unwrap_or(0);
+    let awal = i.saturating_sub(100).min(l.len().saturating_sub(500));
+    let l = &l[awal..l.len().min(awal + 500)];
+    main(json!({ "uris": l, "offset": {"position": i - awal} }))
 }
-/// `u` = yang dipilih, `dari` = playlist atau album tempatnya, kalau bukan yang sedang jalan.
 pub fn putar(_: &Pusat, u: &str, dari_antrean: bool, dari: &str) -> Result<(), String> {
     soloist::siap()?;
     if !dari_antrean {
@@ -637,11 +621,9 @@ pub fn putar(_: &Pusat, u: &str, dari_antrean: bool, dari: &str) -> Result<(), S
     if dari == SUKA {
         return suka(Some(u));
     }
-    // Lagu dari playlist atau album: mulai tepat di lagu itu, sesudahnya lanjut dari sana.
     if !dari.is_empty() && ["playlist", "album"].contains(&jenis(dari)) {
         return main(json!({"context_uri": dari, "offset": {"uri": u}}));
     }
-    // Lagu lepas (hasil cari): diselipkan, supaya yang tadi jalan tetap lanjut sesudahnya.
     let selip = !asal.is_empty() && k.aktif && k.main && soloist::antre().is_ok_and(|v| !daftar(&v["next_tracks"]).iter().any(|x| t(x, "provider") == "queue"));
     if selip && jenis(u) == "track" {
         soloist::perintah(json!({"command": "add_to_queue", "uri": u}))?;

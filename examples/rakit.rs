@@ -1,6 +1,4 @@
 // Merakit Halofy untuk dibagikan.
-// Windows: Halofy.exe yang sudah ditempeli ikon dan versi. Linux: Halofy.tar.gz. Mac: Halofy.app di dalam zip.
-// Pemakaian: cargo run --example rakit -- <berkas hasil>   (Halofy harus sedang tertutup)
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -17,7 +15,6 @@ mod sistem {
     fn lebar(s: &str) -> Vec<u8> {
         s.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect()
     }
-    /// Satu blok keterangan versi menurut susunan Windows.
     fn blok(nama: &str, jenis: u16, isi: &[u8], panjang: usize, anak: &[Vec<u8>]) -> Vec<u8> {
         let mut b = vec![0, 0];
         b.extend((panjang as u16).to_le_bytes());
@@ -123,7 +120,6 @@ mod sistem {
         .map(|(k, v)| format!("<key>{k}</key><string>{v}</string>\n"))
         .collect();
         std::fs::write(isi.join("Info.plist"), format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n{isian}<key>NSHighResolutionCapable</key><true/>\n</dict></plist>\n")).unwrap();
-        // Tanpa akun pengembang Apple tanda tangannya cuma "ad hoc": cukup supaya bisa dijalankan di Apple Silicon.
         jalankan("codesign", &["--force", "--sign", "-", app.to_str().unwrap()]);
         let _ = std::fs::remove_file(ke);
         jalankan("ditto", &["-c", "-k", "--keepParent", app.to_str().unwrap(), ke.to_str().unwrap()])
@@ -139,7 +135,6 @@ fn jalankan(p: &str, a: &[&str]) {
 }
 fn main() {
     let rumah = Path::new(env!("CARGO_MANIFEST_DIR"));
-    // Nama folder di laptop perakitnya tidak ikut tertulis di dalam program.
     let kargo = std::env::var_os("CARGO_HOME").map(PathBuf::from).or_else(|| Some(std::env::home_dir()?.join(".cargo")));
     let mut bendera = vec![format!("--remap-path-prefix={}=halofy", rumah.display())];
     bendera.extend(kargo.map(|k| format!("--remap-path-prefix={}=cargo", k.display())));
@@ -147,7 +142,6 @@ fn main() {
     if !ok {
         std::process::exit(1)
     }
-    // Berkas contoh ini ada di <target>/<profil>/examples.
     let target = std::env::current_exe().unwrap().ancestors().nth(3).unwrap().to_path_buf();
     let ke = std::env::args().nth(1).map_or(rumah.join(sistem::HASIL), PathBuf::from);
     sistem::bungkus(rumah, &target.join("release"), &ke);

@@ -10,13 +10,10 @@ pub struct Pusat {
     pub data: Mutex<Data>,
     pub kecil: Mutex<Option<Arc<Vec<u8>>>>,
     pub tombol: Mutex<Sender<String>>,
-    /// Keras suara laptop saat ini, dipakai latar lirik; cuma dibaca selama layar lirik terbuka.
     pub puncak: AtomicU32,
     pub dengar: AtomicBool,
-    /// Kecepatan podcast, supaya garis waktu di island ikut benar.
     pub laju: AtomicU32,
     iklan: Mutex<Iklan>,
-    /// Lagu yang lirik dan covernya sudah dicari.
     lagu: Mutex<String>,
 }
 
@@ -25,7 +22,6 @@ impl Pusat {
         Arc::new(Pusat { data: Mutex::default(), kecil: Mutex::default(), tombol: Mutex::new(tombol), puncak: AtomicU32::default(), dengar: AtomicBool::default(), laju: AtomicU32::new(1f32.to_bits()), iklan: Mutex::default(), lagu: Mutex::default() })
     }
 
-    // ---------- kabar dari Spotify ----------
     pub fn terima(&self, d: Data) {
         let p = kunci(&self.iklan).terima(d, kini());
         self.olah(p)
@@ -34,7 +30,6 @@ impl Pusat {
         let p = kunci(&self.iklan).detak(kini());
         self.olah(p)
     }
-    /// Ada kabar yang masih ditahan pengenal iklan, jadi perlu didetak lagi.
     pub fn menahan(&self) -> bool {
         kunci(&self.iklan).menahan()
     }
@@ -57,11 +52,9 @@ impl Pusat {
         };
         jendela::kabar();
         if cari {
-            // Lagu berganti: lirik dan cover besar langsung dicari, tidak menunggu jendela meminta.
             let e = d.clone();
             std::thread::spawn(move || {
                 lirik::find(&e);
-                // Lirik dua lagu berikutnya disiapkan juga, jadi waktu di-skip langsung ada.
                 if crate::soloist::nyala() {
                     std::thread::sleep(std::time::Duration::from_millis(400));
                     crate::soloist::siapkan_lanjut()
@@ -72,7 +65,6 @@ impl Pusat {
             }
         }
     }
-    /// Internet putus atau tersambung lagi. Saat tersambung, jendela melanjutkan lagu yang sedang diputar.
     pub fn jaringan(&self, putus: bool) {
         if std::mem::replace(&mut kunci(&self.data).putus, putus) != putus {
             jendela::kabar()
@@ -80,7 +72,6 @@ impl Pusat {
     }
 }
 
-/// Data mentah iklan disimpan di laptop ini saja, supaya pengenalnya bisa dibetulkan kalau meleset.
 fn catat_iklan(d: &Data) {
     let f = sistem().join("catatan-iklan.txt");
     let t = std::fs::read_to_string(&f).unwrap_or_default();

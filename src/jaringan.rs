@@ -23,10 +23,9 @@ pub fn mulai(p: Arc<Pusat>) {
     std::thread::spawn(move || {
         #[cfg(windows)]
         let _ = unsafe { windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED) };
-        let mut gagal = 1; // saat baru dibuka, satu kali gagal sudah cukup
+        let mut gagal = 1;
         loop {
             gagal = if tersambung() { 0 } else { gagal + 1 };
-            // Putus sekejap tidak dihitung.
             if gagal != 1 {
                 p.jaringan(gagal > 1)
             }

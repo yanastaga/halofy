@@ -52,7 +52,7 @@ pub fn urai(txt: &str, kata: &Value) -> Vec<Baris> {
     for i in 0..l.len() {
         let c = if l[i].s.is_empty() { 0 } else { n[&kunci(&l[i].s)] };
         let akhir = l.get(i + 1).map_or(l[i].t + 6000.0, |b| b.t);
-        let lead = if i > 0 { ((l[i].t - l[i - 1].t) * 0.18).min(300.0) } else { 0.0 }; // naik sedikit lebih awal
+        let lead = if i > 0 { ((l[i].t - l[i - 1].t) * 0.18).min(300.0) } else { 0.0 };
         let b = &mut l[i];
         (b.akhir, b.lead, b.reff) = (akhir, lead, puncak > 1 && c > 1 && c as f64 >= puncak as f64 * 0.6);
         let ws: Vec<&str> = b.s.split_whitespace().collect();
@@ -67,7 +67,6 @@ pub fn urai(txt: &str, kata: &Value) -> Vec<Baris> {
                 r
             })
             .collect();
-        // Waktu per kata yang asli, kalau lagunya punya.
         if !b.s.is_empty() {
             let r = asli.iter().find(|x| (x.0 - b.t.round()).abs() < 0.5).or_else(|| asli.iter().find(|x| (x.0 - b.t).abs() < 30.0));
             if let Some((_, r)) = r {
@@ -82,8 +81,6 @@ pub fn urai(txt: &str, kata: &Value) -> Vec<Baris> {
     tuntas(&mut l);
     l
 }
-/// Sahutan pendek vokal latar kadang ditulis di barisnya sendiri, padahal nyaris tidak terdengar. Baris seperti itu
-/// disatukan ke baris sebelumnya, jadi tampil kecil di bawahnya dan tidak menggantikan vokal utamanya.
 fn gabung_latar(l: &mut Vec<Baris>, asli: &mut Vec<(f64, Vec<Value>)>) {
     let penuh = |s: &str| s.starts_with('(') && s.ends_with(')') && s.matches('(').count() == s.matches(')').count();
     let mut i = 1;
@@ -91,7 +88,6 @@ fn gabung_latar(l: &mut Vec<Baris>, asli: &mut Vec<(f64, Vec<Value>)>) {
         let (a, b) = (&l[i - 1], &l[i]);
         let ada = |t: f64| asli.iter().position(|x| (x.0 - t.round()).abs() < 0.5);
         let (ia, ib) = (ada(a.t), ada(b.t));
-        // Waktu per katanya harus lengkap di keduanya, atau tidak ada sama sekali.
         if penuh(&b.s) && b.s.split_whitespace().count() <= 5 && !a.s.is_empty() && !penuh(&a.s) && b.t - a.t < 6000.0 && ia.is_some() == ib.is_some() {
             if let (Some(ia), Some(ib)) = (ia, ib) {
                 let t = std::mem::take(&mut asli[ib].1);
@@ -105,7 +101,6 @@ fn gabung_latar(l: &mut Vec<Baris>, asli: &mut Vec<(f64, Vec<Value>)>) {
         }
     }
 }
-/// Kata terakhir sering baru mulai sesaat sebelum baris berikutnya: baris berikutnya menunggu sebentar sampai kata itu terisi.
 fn tuntas(l: &mut [Baris]) {
     for i in 0..l.len().saturating_sub(1) {
         let (a, b) = l.split_at_mut(i + 1);
@@ -121,7 +116,6 @@ fn tuntas(l: &mut [Baris]) {
         b.lead = bawah.max(b.lead.min(b.t - (akhir + isi + tahan)));
         let batas = b.t - b.lead - tahan;
         if akhir - (batas - isi) > 0.0 {
-            // Rapatkan kata-kata di sekitar 0,9 detik terakhir, urutannya tetap.
             let p = l.t.max((akhir - 900.0).min(batas - isi - 300.0));
             let k = ((batas - isi - p) / (akhir - p)).max(0.0);
             for o in l.w.iter_mut().filter(|o| o.t > p) {
@@ -135,7 +129,6 @@ fn tuntas(l: &mut [Baris]) {
         }
     }
 }
-/// Suara latar = kata di dalam kurung. Kalau satu baris isinya suara latar semua, baris itu tetap jadi baris utama.
 fn latar(w: &[Kata]) -> Vec<bool> {
     let mut buka = false;
     let o: Vec<bool> = w
@@ -157,19 +150,16 @@ fn latar(w: &[Kata]) -> Vec<bool> {
     }
 }
 
-// ---------- susunan ----------
 struct Huruf {
     x: f32,
     y: f32,
     t: Rc<Teks>,
-    /// Kata ke berapa di barisnya; None = tidak ikut diisi.
     j: Option<usize>,
     latar: bool,
 }
 struct Susunan {
     l: Vec<Huruf>,
     h: f32,
-    /// Tinggi bagian utama, tanpa suara latar.
     hm: f32,
     u: f32,
 }
@@ -177,7 +167,6 @@ const SELA: f32 = 0.235;
 fn besar(u: f32) -> Gaya {
     Gaya { rapat: -0.022, tinggi: 1.16, baris: 0, ..gaya(u, 800) }
 }
-/// Bagi kata ke beberapa baris; `rata` = lebar tiap baris dibuat seimbang.
 fn bungkus(w: &[(f32, f32)], maks: f32, rata: bool) -> Vec<Vec<usize>> {
     let bagi = |m: f32| {
         let (mut o, mut x): (Vec<Vec<usize>>, f32) = (vec![vec![]], 0.0);
@@ -221,7 +210,6 @@ fn susun(k: &Kanvas, b: &Baris, lebar: f32, tinggi: f32, atas: f32, tengah: bool
         let h = hm + if adl.is_empty() { 0.0 } else { v * 0.4 + c.len() as f32 * v * 1.25 };
         (a, c, v, hm, h)
     };
-    // Ukuran huruf tetap sama, baru mengecil kalau barisnya kepanjangan.
     let muat = |u: f32| bagi(u).4 <= tinggi && utama.iter().all(|i| lw[*i] * u <= lebar);
     let mut u = atas;
     if tengah && !muat(u) {
@@ -254,7 +242,6 @@ fn susun(k: &Kanvas, b: &Baris, lebar: f32, tinggi: f32, atas: f32, tengah: bool
     Susunan { l, h, hm, u }
 }
 
-/// Susunan sederhana untuk cuplikan: rata kiri, satu ukuran, suara latar tetap di dalam barisnya.
 fn susun_polos(k: &Kanvas, b: &Baris, lebar: f32, u: f32) -> Susunan {
     let g = Gaya { tinggi: 1.27, ..besar(u) };
     let t: Vec<Rc<Teks>> = b.w.iter().map(|o| k.susun(&o.w, g, f32::INFINITY)).collect();
@@ -271,12 +258,10 @@ fn susun_polos(k: &Kanvas, b: &Baris, lebar: f32, u: f32) -> Susunan {
     Susunan { l, h, hm: h, u }
 }
 
-/// Kurva gerak: cepat di awal, melandai di akhir.
 pub fn landai(t: f32) -> f32 {
     1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(4)
 }
 fn lembut(t: f32) -> f32 {
-    // Mendekati cubic-bezier(.35,.1,.15,1)
     let t = t.clamp(0.0, 1.0);
     let a = t * t * (3.0 - 2.0 * t);
     campur(a, landai(t), (t * 1.6).min(1.0))
@@ -307,15 +292,11 @@ pub struct Lirikan {
     pergi: Vec<(Baring, f64)>,
     daftar: Vec<(usize, f32, Susunan)>,
     geser: Option<f32>,
-    /// Daftarnya sedang digulir sendiri, jadi berhenti mengikuti lagu.
     pub bebas: Option<f32>,
     batas: (f32, f32),
-    /// Baris yang terlihat dan waktunya, supaya bisa diklik.
     pub kena: Vec<(Kotak, f64)>,
     ukuran: (f32, f32, u8),
-    /// Cuplikan di panel kanan: baris yang tampil, yang baru pergi, baris saat ini, lebar, dan tingginya.
     cup: (Vec<Baring>, Vec<(Baring, f64)>, Option<i32>, f32, f32),
-    /// Seberapa tampak bar di bawah (0..1); daftar lirik memudar sebelum menyentuhnya.
     pub bar: f32,
 }
 impl Lirikan {
@@ -332,7 +313,6 @@ impl Lirikan {
         self.pergi.clear();
         self.cup = Default::default()
     }
-    /// Roda mouse di layar lirik; cuma berlaku kalau liriknya berbentuk daftar.
     pub fn gulir(&mut self, d: f32) {
         if let Some(g) = self.bebas.or(self.geser).filter(|_| !self.daftar.is_empty()) {
             self.bebas = Some((g - d).clamp(self.batas.0, self.batas.1))
@@ -344,17 +324,13 @@ impl Lirikan {
     pub fn reff(&self, p: f64) -> bool {
         self.l.get(self.di(p).max(0) as usize).is_some_and(|b| b.reff && !b.s.is_empty())
     }
-    /// Berapa milidetik lagi baris berikutnya mulai.
     pub fn berikut(&self, p: f64) -> Option<f64> {
         self.l.get((self.di(p) + 1) as usize).map(|b| b.t - b.lead - p)
     }
-    /// Ada kata yang sedang terisi, jadi layar perlu digambar lebih sering.
     pub fn terisi(&self, p: f64) -> bool {
         self.l.get(self.di(p).max(0) as usize).is_some_and(|b| b.w.iter().any(|k| p >= k.t - 60.0 && p <= k.t + k.d + 60.0))
     }
 
-    /// Cuplikan kecil: baris sekarang dan dua berikutnya, sama besar dan rata kiri, dengan gerakan yang sama seperti layar lirik.
-    /// Mengembalikan tinggi yang dibutuhkan, dan benar kalau masih ada yang bergerak.
     pub fn cuplikan(&mut self, k: &Kanvas, q: Kotak, p: f64, n: f64, geser: bool) -> (f32, bool) {
         const U: f32 = 18.5;
         const SELANG: f32 = 9.0;
@@ -388,7 +364,6 @@ impl Lirikan {
                 y += x.s.h + SELANG;
                 self.cup.0.push(x)
             }
-            // Yang baru berangkat tepat di atas atau di bawah tetangganya, lalu semuanya bergerak bersama: tidak pernah bertabrakan.
             let l = &mut self.cup.0;
             if !awal {
                 let e = l.iter().position(|x| !x.baru).unwrap_or(0);
@@ -417,14 +392,12 @@ impl Lirikan {
         for b in &self.cup.0 {
             gerak |= n - b.mulai < b.lama + b.tunda + 30.0;
             let (y, s, o) = b.kini(n);
-            // Tanda jeda di sini seterang baris utama.
             lukis(k, q, b, b.i.map(|i| &self.l[i]), p, (y, s, if b.i.is_none() { o / 0.45 } else { o }))
         }
         k.pindah(None);
         (self.cup.4, gerak)
     }
 
-    /// Gambar lirik di kotak q. Mengembalikan benar kalau masih ada yang bergerak.
     #[allow(clippy::too_many_arguments)]
     pub fn gambar(&mut self, k: &Kanvas, q: Kotak, layar: (f32, f32), letak: Letak, p: f64, n: f64, geser: bool) -> bool {
         if self.l.is_empty() || letak == Letak::Cover {
@@ -472,7 +445,6 @@ impl Lirikan {
     }
     #[allow(clippy::too_many_arguments)]
     fn atur(&mut self, k: &Kanvas, q: Kotak, layar: (f32, f32), letak: Letak, kecil: f32, a: Option<usize>, b: Option<usize>, lama: f64, n: f64) {
-        // a = baris utama, b = baris berikutnya. Sesudah baris terakhir layarnya dibiarkan kosong.
         let mau: Vec<usize> = a.into_iter().chain(b).collect();
         let mut sisa = std::mem::take(&mut self.tampil);
         let tinggi = (q.h - kecil * 2.2).min(q.h * 0.7);
@@ -492,7 +464,6 @@ impl Lirikan {
         let ha = a.map_or(0.0, |_| self.tampil[0].s.h);
         let ib = if a.is_some() { 1 } else { 0 };
         let sela = if a.is_some() && self.tampil.len() > ib { kecil * 0.8 } else { 0.0 };
-        // Baris berikutnya tidak boleh sampai tertutup bar di bawah.
         let zb = self.tampil.get(ib).map_or(1.0, |x| skala(x).min((q.h - ha - sela) / x.s.hm.max(1.0)).max(0.2));
         let hb = self.tampil.get(ib).map_or(0.0, |x| x.s.hm * zb);
         let y = ((q.h - ha - sela - hb) / 2.0).max(0.0);
@@ -504,7 +475,6 @@ impl Lirikan {
             (x.ke, x.mulai, x.lama, x.utama, x.baru) = (ke, n, lama, utama, false)
         }
     }
-    /// Tata letak kiri: lirik jadi daftar yang bergulir.
     fn gambar_daftar(&mut self, k: &Kanvas, q: Kotak, layar: (f32, f32), i: i32, p: f64) -> bool {
         let u = (layar.1 * 0.062).min(layar.0 * 0.035);
         if self.daftar.is_empty() {
@@ -527,12 +497,10 @@ impl Lirikan {
         for (j, y, s) in &self.daftar {
             let y = q.y + g + y;
             let t = (y + s.h / 2.0) / layar.1;
-            // Memudar di atas dan bawah.
             let f = ((t - 0.04) / 0.2).clamp(0.0, 1.0) * ((bawah - t - s.h / 2.0 / layar.1 * self.bar) / 0.2).clamp(0.0, 1.0);
             if f <= 0.0 {
                 continue;
             }
-            // Baris di belakang tombol "Follow lyrics" dipudarkan.
             let f = if self.bebas.is_some() { f * ((layar.1 - 176.0 - y - s.h) / 24.0).clamp(0.0, 1.0) } else { f };
             if f > 0.2 {
                 self.kena.push((kotak(q.x, y, q.w * 0.92, s.h), self.l[*j].t))
@@ -591,7 +559,6 @@ mod tes {
             assert_eq!(l.iter().map(|b| b.t).collect::<Vec<_>>(), [10_000.0, 15_000.0, 18_500.0, 20_000.0]);
             assert_eq!(l[0].w.len(), 5);
             assert_eq!(latar(&l[0].w), [false, false, false, true, true]);
-            // Sesudah jeda, sahutan yang berdiri sendiri tetap barisnya sendiri.
             assert_eq!(latar(&l[3].w), [false, false]);
         }
         let l = urai(t, &serde_json::json!({"10000": [[10000, "satu"]], "12000": [[12000, "(empat"], [12500, "lima)"]]}));

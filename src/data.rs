@@ -3,9 +3,7 @@ use std::collections::{HashMap, VecDeque};
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
-#[cfg(feature = "uji")]
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Data {
@@ -15,7 +13,6 @@ pub struct Data {
     pub album: String,
     pub pos: i64,
     pub at: i64,
-    /// Lagunya masih dimuat, jadi posisinya belum bergerak walau tidak dijeda.
     pub muat: bool,
     pub end: i64,
     pub cover: i64,
@@ -23,9 +20,7 @@ pub struct Data {
     pub geser: bool,
     pub iklan: u32,
     pub acak: bool,
-    /// 0 mati, 1 ulangi playlist, 2 ulangi satu lagu.
     pub ulang: u8,
-    /// Laptop tidak tersambung ke internet: halaman cuma menampilkan beranda.
     pub putus: bool,
 }
 impl Default for Data {
@@ -34,7 +29,6 @@ impl Default for Data {
     }
 }
 impl Data {
-    /// Benar kalau posisinya sedang berjalan.
     pub fn maju(&self) -> bool {
         self.status == "PLAYING" && !self.muat
     }
@@ -62,7 +56,6 @@ impl Data {
 pub fn kini() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
 }
-/// Tanggal "2026-12-9" jadi nomor hari sejak 1970. Yang cuma tahunnya dianggap 1 Januari.
 pub fn hari(s: &str) -> Option<i64> {
     let l: Vec<i64> = s.split('-').map(|x| x.parse().ok()).collect::<Option<_>>()?;
     let (y, m, d) = (*l.first()?, l.get(1).copied().unwrap_or(1), l.get(2).copied().unwrap_or(1));
@@ -71,14 +64,11 @@ pub fn hari(s: &str) -> Option<i64> {
     let e = y - era * 400;
     Some(era * 146_097 + e * 365 + e / 4 - e / 100 + h - 719_468)
 }
-/// Kunci yang tetap bisa dipakai walau ada utas yang gagal di tengah jalan.
 pub fn kunci<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Nama sistemnya, untuk tulisan di setelan.
 pub const SISTEM: &str = if cfg!(windows) { "Windows" } else if cfg!(target_os = "macos") { "macOS" } else { "your system" };
-/// Folder rumah Halofy; file .lrc sendiri bisa ditaruh di sini. Di Windows sefolder dengan Halofy.exe, di Mac dan Linux di folder data user.
 #[cfg(unix)]
 pub fn folder() -> PathBuf {
     use std::os::unix::fs::DirBuilderExt;
@@ -97,13 +87,11 @@ pub fn folder() -> PathBuf {
 pub fn folder() -> PathBuf {
     std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_default()
 }
-/// Folder simpanan cover dan catatan.
 pub fn sistem() -> PathBuf {
     let d = folder().join("sistem");
     let _ = std::fs::create_dir_all(&d);
     d
 }
-/// Tulis berkas sampai utuh dulu, baru menggantikan yang lama. Laptop mati di tengah jalan tidak merusak isinya.
 pub fn simpan(f: &std::path::Path, b: impl AsRef<[u8]>) -> std::io::Result<()> {
     use std::io::Write;
     static SATU: Mutex<()> = Mutex::new(());
@@ -114,7 +102,6 @@ pub fn simpan(f: &std::path::Path, b: impl AsRef<[u8]>) -> std::io::Result<()> {
     let r = std::fs::File::create(&n).and_then(|mut x| x.write_all(b.as_ref()).and_then(|_| x.sync_all())).and_then(|_| std::fs::rename(&n, f));
     r.inspect_err(|_| drop(std::fs::remove_file(&n)))
 }
-/// Jam dan tanggal di laptop ini. Hari 0 = Minggu.
 pub struct Waktu {
     pub tahun: u16,
     pub bulan: u16,
@@ -140,13 +127,16 @@ pub fn jam() -> String {
     format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", t.tahun, t.bulan, t.tgl, t.jam, t.menit, t.detik)
 }
 pub fn catat(e: impl std::fmt::Display) {
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(sistem().join("error.log")) {
-        let _ = writeln!(f, "{} {e}", jam());
+    let f = sistem().join("error.log");
+    if std::fs::metadata(&f).is_ok_and(|m| m.len() > 200_000) {
+        let _ = std::fs::remove_file(&f);
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(f) {
+        let _ = f.write_all(format!("{} {e}\n", jam()).as_bytes());
     }
 }
 
 type Isi<V> = Arc<OnceLock<Result<V, String>>>;
-/// Simpanan: permintaan kedua untuk hal yang sama menunggu yang pertama. Yang gagal tidak disimpan.
 pub struct Simpanan<V> {
     isi: Mutex<(HashMap<String, Isi<V>>, VecDeque<String>)>,
     maks: usize,
@@ -178,7 +168,6 @@ impl<V: Clone> Simpanan<V> {
         }
         r
     }
-    /// Yang sudah jadi saja; tidak menunggu dan tidak membuat baru.
     pub fn lihat(&self, k: &str) -> Option<V> {
         kunci(&self.isi).0.get(k)?.get()?.clone().ok()
     }
@@ -201,25 +190,31 @@ impl<V: Clone> Simpanan<V> {
     }
 }
 
-/// Pengunduh. Yang dikirim ke luar cuma judul dan artis, dengan nama program yang umum.
-pub fn agen() -> &'static ureq::Agent {
-    static A: OnceLock<ureq::Agent> = OnceLock::new();
-    A.get_or_init(|| {
-        let b = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(8)).max_idle_connections_per_host(6).user_agent("halofy v4 (personal desktop music visualizer)");
-        // Di Linux dipakai rustls, supaya tidak bergantung versi OpenSSL tiap distro.
-        #[cfg(not(target_os = "linux"))]
-        match native_tls::TlsConnector::new() {
-            Ok(t) => return b.tls_connector(Arc::new(t)).build(),
-            Err(e) => catat(format!("TLS: {e}")),
+/// Dibuat ulang tiap 45 detik: sambungan yang lama diam sudah diputus server dan permintaan berikutnya pasti gagal.
+pub fn agen() -> ureq::Agent {
+    static A: Mutex<Option<(Instant, ureq::Agent)>> = Mutex::new(None);
+    let mut g = kunci(&A);
+    if let Some((_, a)) = g.as_ref().filter(|x| x.0.elapsed().as_secs() < 45) {
+        return a.clone();
+    }
+    let b = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(8)).max_idle_connections_per_host(6).user_agent(concat!("Halofy/", env!("CARGO_PKG_VERSION")));
+    // Di Linux dipakai rustls, supaya tidak bergantung versi OpenSSL tiap distro.
+    #[cfg(not(target_os = "linux"))]
+    let b = {
+        static T: OnceLock<Option<Arc<native_tls::TlsConnector>>> = OnceLock::new();
+        match T.get_or_init(|| native_tls::TlsConnector::new().map(Arc::new).map_err(|e| catat(format!("TLS: {e}"))).ok()) {
+            Some(t) => b.tls_connector(t.clone()),
+            None => b,
         }
-        b.build()
-    })
+    };
+    let a = b.build();
+    *g = Some((Instant::now(), a.clone()));
+    a
 }
 pub fn sandi(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
-/// Hanya untuk pengujian: berapa gambar per detik dan berapa lama membuatnya.
 #[cfg(feature = "uji")]
 pub fn irama(sebagian: bool, d: std::time::Duration) {
     static N: Mutex<Option<(Instant, [u32; 2], [f32; 2])>> = Mutex::new(None);

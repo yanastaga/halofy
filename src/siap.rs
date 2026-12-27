@@ -13,7 +13,6 @@ const LEBAR: f32 = 560.0;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Langkah {
     Akun,
-    /// Menunggu user selesai di browser.
     Browser,
     Kunci,
     Pasang,
@@ -23,7 +22,6 @@ pub enum Langkah {
 pub struct Siap {
     pub l: Langkah,
     pub salah: String,
-    /// Client ID yang sedang dipakai login.
     klien: String,
 }
 fn mulai_dari() -> Langkah {
@@ -70,7 +68,6 @@ impl App {
             std::thread::spawn(soloist::berhenti);
         }
     }
-    /// Tanpa pemutar: akun gratis cukup melihat-lihat dan mencari.
     fn cuma_lihat(&mut self) {
         self.dialog = None;
         self.setelan["lihat"] = true.into();
@@ -79,7 +76,6 @@ impl App {
         self.ganti_mesin(true);
         self.kabari("Browse and search are ready. Playing music needs Spotify Premium.")
     }
-    /// Tombol utama atau Enter.
     pub fn siap_lanjut(&mut self, n: String) {
         let Some(s) = self.siapnya() else { return };
         match s.l {
@@ -99,7 +95,6 @@ impl App {
                             a.siap_ke(mulai_dari(), "");
                             jendela::tampilkan()
                         }
-                        // Kosong berarti dibatalkan karena login diulang.
                         Err(e) if e.is_empty() => {}
                         Err(e) => a.siap_ke(Langkah::Akun, &e),
                     }
@@ -119,7 +114,7 @@ impl App {
         let k = soloist::keadaan();
         let Some(s) = self.siapnya().filter(|s| s.l == Langkah::Pilih) else { return };
         s.salah = k.salah;
-        soloist::mulai(); // tidak berbuat apa-apa kalau sudah jalan
+        soloist::mulai();
         if k.masuk {
             self.dialog = None;
             self.setelan["lihat"] = false.into();
@@ -128,7 +123,6 @@ impl App {
         }
         self.tunda(500, |a| a.siap_pantau())
     }
-    /// Pindah antara Soloist dan aplikasi Spotify.
     pub fn ganti_mesin(&mut self, y: bool) {
         self.setelan["mesin"] = if y { "soloist" } else { "spotify" }.into();
         self.simpan_setelan();
@@ -136,7 +130,7 @@ impl App {
         cari::mulai_lagi();
         if y {
             std::thread::spawn(soloist::mulai);
-            hemat::kembalikan() // jendela Spotify yang tersembunyi dimunculkan lagi supaya bisa ditutup
+            hemat::kembalikan()
         } else {
             std::thread::spawn(soloist::berhenti);
             hemat::buka()
@@ -145,7 +139,6 @@ impl App {
         self.mulai_lagi();
         self.muat_akun()
     }
-    /// Menu profil waktu memakai Soloist.
     pub fn menu_mesin(&self) -> Vec<Pilih> {
         let mut l = vec![];
         if !masuk::ada() || !soloist::keadaan().masuk {
@@ -162,12 +155,12 @@ impl App {
         }
         l.push(pilihan("Log out", |a| {
             a.buka_dialog("Log out?", "", Bentuk::Tanya(if cfg!(windows) { "Halofy forgets this account and your Soloist key, then goes back to the Spotify app." } else { "Halofy forgets this account and your Soloist key." }.into(), "Log out"), |a, _| {
-                a.lupakan_akun(); // riwayatnya tidak ikut ke akun berikutnya
+                a.lupakan_akun();
                 cari::lupakan_beranda();
                 a.setelan["lihat"] = false.into();
                 soloist::atur_lihat(false);
                 masuk::keluar();
-                soloist::lupa_kunci(); // sebelum mesinnya diganti, supaya pemutarnya tidak dinyalakan lagi
+                soloist::lupa_kunci();
                 std::thread::spawn(soloist::keluar);
                 a.ganti_mesin(!cfg!(windows));
                 a.kabari("Logged out")
@@ -176,7 +169,6 @@ impl App {
         l
     }
 
-    // ---------- gambar ----------
     fn pil(&mut self, t: &'static str, kanan: f32, y: f32, utama: bool, bisa: bool, f: impl Fn(&mut App) + 'static) -> f32 {
         let g = gaya(15.0, 800);
         let w = self.k.lebar(t, g) + 44.0;
@@ -186,7 +178,6 @@ impl App {
         self.k.tulis(t, g.tengah(), b.x, b.y + 11.0, b.w, if utama { gelap() } else { putih(1.0) });
         b.x
     }
-    /// Satu petunjuk bernomor, dengan tombol kecil di kanannya.
     fn petunjuk(&mut self, no: usize, t: &str, q: Kotak, tombol: Option<(&'static str, Aksi)>) {
         self.k.bulat(kotak(q.x, q.y + 6.0, 28.0, 28.0), 14.0, putih(0.14));
         self.k.tulis(&no.to_string(), gaya(14.0, 800).tengah(), q.x, q.y + 11.5, 28.0, putih(1.0));
@@ -212,7 +203,6 @@ impl App {
         let d = kotak(q.x + 16.0, q.y, q.w - 32.0, q.h);
         let n = self.dialog.as_ref().map_or(0, |d| d.isian.t.len());
         if rahasia && n > 0 {
-            // Kuncinya tidak pernah ditampilkan.
             self.k.tulis(&"•".repeat(n.min(48)), gaya(16.0, 500), d.x, q.y + 13.0, d.w, putih(1.0));
             return;
         }
@@ -229,7 +219,6 @@ impl App {
             Langkah::Pilih => ("Pick Halofy in Spotify", "You only do this once, in the Spotify app on this computer with the same account.", 382.0),
         };
         let penuh = kotak(0.0, 0.0, self.w, self.t);
-        // Klik di luar tidak menutup, supaya langkahnya tidak hilang waktu bolak-balik ke browser.
         self.catat_kena(penuh, id("dialog-luar"), "", None);
         self.k.bulat(penuh, 0.0, warna(8, 5, 12, 0.55));
         let q = kotak(((self.w - LEBAR) / 2.0).round(), ((self.t - tg) / 2.0).round(), LEBAR, tg);

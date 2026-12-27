@@ -10,8 +10,6 @@ use std::time::{Duration, Instant};
 pub use crate::kodek::buka;
 use crate::kodek::persegi;
 
-/// Foto dari laptop dijadikan sampul playlist: dipotong persegi di tengah, diputar sesuai arah kameranya, dan dikecilkan.
-/// Hasilnya berkas JPEG kecil dan gambar untuk pratinjaunya.
 pub fn sampul(dari: &std::path::Path) -> std::result::Result<(std::path::PathBuf, Mentah), String> {
     let b = std::fs::read(dari).map_err(|e| e.to_string())?;
     let o = crate::data::sistem().join("sampul-baru.jpg");
@@ -32,7 +30,6 @@ fn unduh(u: &str) -> Option<Vec<u8>> {
     if !rumah.ends_with(".scdn.co") && !rumah.ends_with(".spotifycdn.com") {
         return None;
     }
-    // Sambungan lama kadang sudah diputus dari sana, jadi satu kegagalan belum berarti gambarnya tidak ada.
     for jeda in [300, 1200, 0] {
         let e = match sekali(u) {
             Ok(b) => return Some(b),
@@ -49,7 +46,6 @@ fn unduh(u: &str) -> Option<Vec<u8>> {
 fn sekali(u: &str) -> std::result::Result<Vec<u8>, String> {
     #[cfg(feature = "uji")]
     {
-        // Pura-pura gagal sekian kali di awal.
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if std::env::var("HALO_UJI_GAGAL").ok().and_then(|x| x.parse().ok()).is_some_and(|m: u32| n < m) {
@@ -65,15 +61,12 @@ fn sekali(u: &str) -> std::result::Result<Vec<u8>, String> {
     Ok(b)
 }
 
-/// Gambar besar untuk dilihat sendiri, misalnya cover yang diklik.
 pub fn besar(u: &str) -> Option<Mentah> {
     buka(&unduh(u)?, 900).ok()
 }
-/// Warna utama satu gambar, untuk kepala halaman playlist, album, dan artis.
 pub fn warna_utama(u: &str) -> Option<[f32; 3]> {
     Some(palet(&buka(&unduh(u)?, 100).ok()?)[0])
 }
-/// Potongan tengah gambar yang diburamkan, untuk alas pilihan teratas di beranda.
 pub fn pita(u: &str) -> Option<Mentah> {
     const N: usize = 128;
     let mut p = petak(&buka(&unduh(u)?, 200).ok()?, N);
@@ -88,13 +81,11 @@ struct Antre {
     minta: VecDeque<(String, u32)>,
     jadi: Vec<(String, Option<Mentah>)>,
 }
-/// Angkanya: sudah berapa kali gagal.
 enum Isi {
     Tunggu(u32),
     Ada(Bitmap, u32),
     Gagal(Instant, u32),
 }
-/// Kumpulan gambar layar. Yang lama tidak terlihat dibuang supaya memorinya tetap kecil.
 pub struct Kumpulan {
     a: Arc<(Mutex<Antre>, Condvar)>,
     isi: HashMap<String, (Isi, u32, f32)>,
@@ -111,7 +102,6 @@ impl Kumpulan {
                 let (u, n) = {
                     let mut g = kunci(&a.0);
                     loop {
-                        // Yang terakhir diminta paling dulu: itu yang sedang terlihat.
                         if let Some(x) = g.minta.pop_back() {
                             break x;
                         }
@@ -125,7 +115,6 @@ impl Kumpulan {
         }
         Kumpulan { a, isi: HashMap::new(), ke: 0, muatan: 0 }
     }
-    /// Pindahkan gambar yang baru selesai ke layar. Benar kalau ada yang baru.
     pub fn terima(&mut self, k: &Kanvas) -> bool {
         self.ke += 1;
         let l = std::mem::take(&mut kunci(&self.a.0).jadi);
@@ -138,7 +127,6 @@ impl Kumpulan {
                     Isi::Ada(b, n)
                 }
                 None => {
-                    // Dicoba lagi 2, 4, 8, ... sampai 64 detik kemudian.
                     let n = if let Some((Isi::Tunggu(n), ..)) = self.isi.get(&u) { n + 1 } else { 1 };
                     Isi::Gagal(Instant::now() + Duration::from_secs(1 << n.min(6)), n)
                 }
@@ -158,12 +146,10 @@ impl Kumpulan {
         }
         ada
     }
-    /// Gambar dari alamatnya, dengan tingkat muncul 0..1. Kalau belum ada, diunduh dulu.
     pub fn ambil(&mut self, u: &str, besar: bool) -> Option<(Bitmap, f32)> {
         if u.is_empty() {
             return None;
         }
-        // Daftar kecil cukup memakai gambar 64 piksel dari Spotify.
         let u = if besar { u.to_string() } else { u.replace("ab67616d00001e02", "ab67616d00004851") };
         let k = if besar { format!("{u}#") } else { u.clone() };
         let ke = self.ke;
@@ -184,7 +170,6 @@ impl Kumpulan {
         self.a.1.notify_one();
         None
     }
-    /// Titip gambar buatan sendiri (sampul yang baru dipilih), dengan nama yang tidak pernah diunduh.
     pub fn titip(&mut self, u: &str, k: &Kanvas, m: &Mentah) {
         for u in [u.to_string(), format!("{u}#")] {
             if let Some(b) = k.jadikan(m) {
@@ -196,15 +181,11 @@ impl Kumpulan {
             }
         }
     }
-    /// Masih ada gambar yang sedang memudar masuk.
     pub fn memudar(&self) -> bool {
         self.isi.values().any(|(i, t, m)| matches!(i, Isi::Ada(..)) && *t == self.ke && *m < 1.0)
     }
 }
 
-// ---------- cover lagu yang jalan ----------
-/// Cover dari Spotify cuma 300x300. Yang ditampilkan versi besarnya, setelah dipastikan gambarnya sama.
-/// Versi kecil yang dirata-rata, supaya cover besar tetap halus saat ditampilkan kecil.
 pub fn kecilkan(m: &Mentah, n: u32) -> Mentah {
     let b = petak(m, n as usize).into_iter().flat_map(|k| [k[2], k[1], k[0], 1.0].map(|v| (v * 255.0 + 0.5) as u8)).collect();
     Mentah { w: n, h: n, b }
@@ -236,7 +217,6 @@ fn beda(a: &[f32], b: &[f32]) -> f32 {
 }
 pub fn cover_besar(d: &Data, kecil: &[u8]) -> Option<Mentah> {
     const U: u32 = 900;
-    // Alamat covernya diketahui: ambil ukuran aslinya langsung dari Spotify, tidak perlu mencari ke tempat lain.
     if crate::soloist::nyala() {
         let k = crate::soloist::keadaan();
         if let Some(m) = Some(k).filter(|k| k.judul == d.title).and_then(|k| cover::spotify(&k.gambar, true)).and_then(|b| buka(&b, U).ok()) {
@@ -249,7 +229,6 @@ pub fn cover_besar(d: &Data, kecil: &[u8]) -> Option<Mentah> {
         let Ok(Some((g, pas))) = cover::art(d, i) else { break };
         let Ok(m) = buka(&g.isi, U) else { continue };
         let n = beda(&mini(&m), &acuan);
-        // Nama albumnya sama persis dan gambarnya cocok: langsung dipakai.
         if pas && n < 6.0 {
             l = vec![(0.0, m)];
             break;
@@ -262,8 +241,6 @@ pub fn cover_besar(d: &Data, kecil: &[u8]) -> Option<Mentah> {
     l.into_iter().next().map(|x| x.1)
 }
 
-// ---------- latar ----------
-/// Latar buram ditambah enam awan warna; semuanya dari cover. `utama` = warna untuk garis jendela dan kepala halaman.
 pub struct Latar {
     pub buram: Mentah,
     pub awan: Vec<Mentah>,
@@ -292,7 +269,6 @@ fn jenuhkan(p: &mut [[f32; 3]], s: f32) {
         *k = k.map(|v| (l + (v - l) * s).clamp(0.0, 1.0))
     }
 }
-/// Kecilkan jadi n x n titik RGB 0..1.
 fn petak(m: &Mentah, n: usize) -> Vec<[f32; 3]> {
     let (w, h) = (m.w as usize, m.h as usize);
     let mut o = vec![[0f32; 3]; n * n];
@@ -344,7 +320,6 @@ fn hsl(h: f32, s: f32, l: f32) -> [f32; 3] {
         l - a * (k - 3.0).min(9.0 - k).clamp(-1.0, 1.0)
     })
 }
-/// Cover satu warna dikasih bidang terang, gelap, dan tetangganya, supaya gradasi kacanya tetap kelihatan.
 fn ragam(p: &mut [[f32; 3]], n: usize) {
     let c = p.len() as f32;
     let m: [f32; 3] = std::array::from_fn(|i| p.iter().map(|k| k[i]).sum::<f32>() / c);
@@ -376,7 +351,6 @@ fn ragam(p: &mut [[f32; 3]], n: usize) {
         }
     }
 }
-/// Enam warna awan, sesuai porsinya di cover, cuma diubah terangnya.
 fn palet(m: &Mentah) -> Vec<[f32; 3]> {
     const N: usize = 32;
     let mut p = petak(m, N);
@@ -418,7 +392,6 @@ fn palet(m: &Mentah) -> Vec<[f32; 3]> {
     if t.is_empty() {
         t.push(c[0])
     }
-    // Warna utama = yang porsinya terbesar; berikutnya yang besar dan berbeda dari yang sudah terpilih.
     let arah = |k: &[f32; 3]| k.map(|v| v / maks(k).max(0.001));
     let bobot = |o: &O| o.n * (0.45 + (o.c * 1.6).min(1.0));
     let mut l = vec![*t.iter().max_by(|a, b| bobot(a).total_cmp(&bobot(b))).unwrap_or(&t[0])];
@@ -436,17 +409,14 @@ fn palet(m: &Mentah) -> Vec<[f32; 3]> {
     let muda = t.iter().copied().find(|o| o.n >= 0.03).unwrap_or(a);
     let tua = *c.last().unwrap_or(&a);
     let gelap = c.iter().filter(|o| o.l < 0.012).map(|o| o.n).sum::<f32>() > 0.35;
-    // Terang tiap awan dipatok supaya teks putih selalu terbaca.
     [(a, 0.08), (if bobot(&b) > bobot(&a) * 0.35 { b } else { a }, 0.052), (tua, 0.003), (b, 0.07), if gelap { (tua, 0.004) } else { (d, 0.03) }, (muda, 0.094)]
         .map(|(o, mau)| {
             let mut k = o.k.map(|v| v.max(0.004));
-            // Digelapkan bikin warna terlihat kusam, jadi kepekatannya dinaikkan. Jenis warnanya tetap.
             let x = maks(&k);
             let s = krom(&k) / x;
             let j = (s * (1.0 + 1.35 * (1.0 - s))).min(0.92) * (x / 0.32).min(1.0);
             let f = if s > 0.02 { j / s } else { 1.0 };
             k = k.map(|v| (x - (x - v) * f).max(0.002));
-            // Kuning yang digelapkan jadi kusam, jadi digeser tipis ke emas.
             let [r, g, b] = k;
             if r >= g && g > b && (g - b) / (r - b) > 0.72 && krom(&k) / r > 0.35 {
                 k = [r, b + (r - b) * 0.72, b]
@@ -485,7 +455,6 @@ pub fn latar(m: &Mentah) -> Latar {
     let w = palet(m);
     Latar { buram: buram(m, 0.045), awan: w.iter().map(awan).collect(), utama: w[0], warna: w }
 }
-/// Cover yang diburamkan dan digelapkan sampai teks putih pasti terbaca. `batas` = terang paling tinggi yang boleh.
 pub fn buram(m: &Mentah, batas: f32) -> Mentah {
     const N: usize = 128;
     let mut p = petak(m, N);
@@ -502,7 +471,6 @@ pub fn buram(m: &Mentah, batas: f32) -> Mentah {
     }
     Mentah { w: N as u32, h: N as u32, b }
 }
-/// Gambar bawaan saat belum ada lagu.
 pub fn polos() -> Mentah {
     const N: usize = 64;
     let mut b = vec![];

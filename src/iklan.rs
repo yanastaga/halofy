@@ -1,5 +1,4 @@
-// Mengenali iklan Spotify (akun gratis). Data dari Windows tidak punya tanda "ini iklan", jadi dilihat dari yang dikunci Spotify:
-// saat iklan, posisi tidak bisa digeser dan lagu tidak bisa dilewati. Lagu dan podcast yang diputar sendiri selalu bisa digeser.
+// Mengenali iklan Spotify (akun gratis).
 use crate::data::Data;
 
 const TUNGGU: i64 = 700;
@@ -44,7 +43,6 @@ impl Iklan {
         Some(Putusan { data: d, iklan_baru: baru })
     }
 
-    /// Kabar baru dari Spotify. Kosong = belum pasti, tampilan lama ditahan dulu.
     pub fn terima(&mut self, d: Data, kini: i64) -> Option<Putusan> {
         if d.status == "NONE" || d.title.is_empty() {
             return self.putus(d, false);
@@ -55,7 +53,7 @@ impl Iklan {
         let (k, main) = (d.sidik(), d.status == "PLAYING");
         if !main && k == self.kunci {
             let ya = self.aktif;
-            return self.putus(d, ya); // dijeda: tetap seperti sebelumnya
+            return self.putus(d, ya);
         }
         if !(main && !d.geser && (!d.lewat || d.album.is_empty()) && d.end <= MAKS) {
             return self.putus(d, false);
@@ -63,7 +61,6 @@ impl Iklan {
         if self.aktif && k == self.kunci {
             return self.putus(d, true);
         }
-        // Saat berganti lagu kuncinya bisa berkedip sebentar, jadi baru dianggap iklan kalau bertahan.
         let sejak = match &self.tunda {
             Some((t, s, _)) if *t == k => *s,
             _ => kini,
@@ -75,7 +72,6 @@ impl Iklan {
     pub fn menahan(&self) -> bool {
         self.tunda.is_some()
     }
-    /// Dipanggil terus-menerus: memutuskan yang masih ditahan.
     pub fn detak(&mut self, kini: i64) -> Option<Putusan> {
         if kini - self.tunda.as_ref()?.1 < TUNGGU {
             return None;

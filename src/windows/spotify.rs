@@ -60,7 +60,6 @@ fn sesi(m: &Manajer) -> Result<Option<Sesi>> {
     }
     Ok(None)
 }
-/// Windows memberi tahu tiap ada yang berubah, jadi Spotify tidak perlu ditanyai terus-menerus.
 struct Pantau(Sesi, [EventRegistrationToken; 3]);
 impl Pantau {
     fn baru(s: &Sesi, tx: &Sender<String>) -> Result<Self> {
@@ -127,7 +126,6 @@ impl Pembaca {
         if k != self.lagu {
             (self.lagu, self.coba, self.sejak) = (k, 0, Some(Instant::now()));
         }
-        // Cover kadang datang belakangan setelah judul berganti, jadi dicek beberapa kali.
         const JEDA: [u128; 6] = [0, 150, 400, 900, 2000, 4000];
         if self.coba < JEDA.len() && self.sejak.is_some_and(|x| x.elapsed().as_millis() >= JEDA[self.coba]) {
             if let Ok(r) = m.Thumbnail() {
@@ -184,7 +182,6 @@ fn putar(p: &Pusat, rx: &Receiver<String>) -> Result<()> {
     let dulu = Instant::now().checked_sub(lama).unwrap_or_else(Instant::now);
     let (mut b, mut suara, mut akhir) = (Pembaca::default(), meter(), None::<Data>);
     let mut pantau: Option<Pantau> = None;
-    // Kapan sesinya dicari, kapan terakhir dibaca, kapan terakhir ada yang berubah, dan kapan pengukur suaranya dibuka.
     let (mut cari, mut baca, mut ubah, mut ukur) = (dulu, dulu, Instant::now(), Instant::now());
     let mut segera = true;
     loop {
@@ -198,14 +195,12 @@ fn putar(p: &Pusat, rx: &Receiver<String>) -> Result<()> {
             b.sesi = sesi(&m)?;
             pantau = b.sesi.as_ref().and_then(|s| Pantau::baru(s, &tx).ok());
         }
-        // Sesaat sesudah ada perubahan dibaca lebih sering, karena cover dan judul kadang datang terpisah.
         let sela = if pantau.is_none() && main { 50 } else if ubah.elapsed().as_secs() < 5 { 100 } else if b.sesi.is_none() { 400 } else { 1000 };
         if segera || baca.elapsed().as_millis() >= sela {
             (segera, baca) = (false, Instant::now());
             match b.baca(p) {
                 Ok(d) => {
                     if akhir.as_ref() != Some(&d) {
-                        // Posisi yang diperbarui sendiri oleh Spotify bukan perubahan yang perlu ditunggui.
                         if akhir.as_ref().is_none_or(|a| a.sidik() != d.sidik() || a.status != d.status || a.cover != d.cover) {
                             ubah = Instant::now()
                         }
@@ -224,14 +219,12 @@ fn putar(p: &Pusat, rx: &Receiver<String>) -> Result<()> {
             }
             p.puncak.store(puncak(&suara).to_bits(), Relaxed)
         }
-        // Kabar dan perintah tombol langsung membangunkan, tidak menunggu jedanya habis.
         let jeda = if dengar { 25 } else if p.menahan() { 60 } else { sela.saturating_sub(baca.elapsed().as_millis()).max(5) as u64 };
         let mut c = match rx.recv_timeout(Duration::from_millis(jeda)) {
             Ok(c) => Some(c),
             Err(RecvTimeoutError::Timeout) => None,
             Err(RecvTimeoutError::Disconnected) => return Ok(()),
         };
-        // Kabar yang datang beruntun cukup dibaca sekali.
         while let Some(x) = c {
             segera = true;
             match x.as_str() {
@@ -252,10 +245,13 @@ pub fn mulai(p: Arc<Pusat>, rx: Receiver<String>) {
     std::thread::spawn(move || {
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         loop {
-            // Dua mesin suara: aplikasi Spotify, atau Soloist. Bergantinya langsung, tanpa membuka ulang program.
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 if crate::soloist::nyala() {
                     crate::soloist::putar(&p, &rx);
+                    return Ok(());
+                }
+                if crate::fitur::terkurung() {
+                    std::thread::sleep(Duration::from_millis(200));
                     return Ok(());
                 }
                 putar(&p, &rx)

@@ -18,7 +18,6 @@ fn baca(b: &[u8]) -> Hasil<DynamicImage> {
     }
     Ok(g)
 }
-/// BGRA dengan warna yang sudah dikalikan kepekatannya.
 fn mentah(g: DynamicImage) -> Mentah {
     let g = g.into_rgba8();
     let (w, h) = g.dimensions();
@@ -30,17 +29,14 @@ fn mentah(g: DynamicImage) -> Mentah {
     }
     Mentah { w, h, b }
 }
-/// Buka gambar dan kecilkan sampai sisi pendeknya paling besar `maks`.
 pub fn buka(b: &[u8], maks: u32) -> Hasil<Mentah> {
     let g = baca(b)?;
     let z = (maks as f32 / g.width().min(g.height()).max(1) as f32).min(1.0);
     let u = |v: u32| ((v as f32 * z).round() as u32).clamp(1, 4096);
     Ok(mentah(if z < 1.0 { g.resize_exact(u(g.width()), u(g.height()), FilterType::Triangle) } else { g }))
 }
-/// Potong persegi di tengah, tegakkan, kecilkan, lalu simpan jadi JPEG.
 pub fn persegi(b: &[u8], u: u32, ke: &std::path::Path) -> Hasil<Mentah> {
     let m = mentah(baca(b)?.resize_to_fill(u, u, FilterType::Triangle));
-    // JPEG tidak punya bagian tembus pandang: bagian itu jadi putih.
     let rgb: Vec<u8> = m.b.chunks_exact(4).flat_map(|p| [2, 1, 0].map(|i| (p[i] as u16 + 255 - p[3] as u16).min(255) as u8)).collect();
     let mut o = vec![];
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut o, 88).encode(&rgb, u, u, image::ExtendedColorType::Rgb8).map_err(|e| e.to_string())?;

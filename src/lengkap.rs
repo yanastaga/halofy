@@ -11,18 +11,13 @@ use std::time::Instant;
 
 #[derive(Default)]
 pub struct Lengkap {
-    /// Playlist yang boleh diubah, dan lagu apa saja di dalamnya.
     pub isi: HashMap<String, HashSet<String>>,
-    /// Gabungan semuanya, untuk tanda ceklis.
     pub ada: HashSet<String>,
     kapan: Option<Instant>,
     sedang: bool,
     ulangi: bool,
-    /// Playlist yang perubahannya masih dikirim.
     ubah: HashSet<String>,
-    /// Perubahan berikutnya untuk playlist yang masih dikirim itu.
     tunggu: Vec<Ubahan>,
-    /// Lagu yang sedang dipilih bersamaan di halaman ini.
     pub pilih: Vec<Isi>,
     pub jangkar: Option<usize>,
     pub ctrl: bool,
@@ -30,26 +25,19 @@ pub struct Lengkap {
     pub saring_menu: Isian,
     pub saring_sisi: Isian,
     pub cari_sisi: bool,
-    /// Deretan jenis di koleksi digeser ke ujung kanannya.
     pub keping_ujung: bool,
-    /// Kolom kiri cuma menampilkan playlist buatan sendiri.
     pub sendiri: bool,
-    /// Panel kanan menampilkan yang baru diputar, bukan antrean.
     pub riwayat: bool,
-    /// Lagu yang diselipkan smart shuffle, dan sudah berapa lagu sejak yang terakhir.
     pub saranku: HashSet<String>,
     pintar_ke: u32,
     memintar: bool,
-    /// Ada saran yang sudah di antrean tapi belum diputar.
     terselip: bool,
-    /// Mode acak yang dipilih sebelum ada lagu.
     ingin_acak: Option<bool>,
 }
 struct Ubahan {
     u: String,
     n: String,
     l: Vec<String>,
-    /// Lagu yang keadaannya memang berubah.
     beda: Vec<String>,
     masuk: bool,
 }
@@ -101,8 +89,6 @@ fn gabung(l: &[Isi]) -> String {
 }
 
 impl App {
-    // ---------- ada di playlist mana saja ----------
-    /// Baca isi playlist sendiri. Cuma yang berubah yang diambil lagi; `paksa` = baru saja ada yang diubah.
     pub fn muat_isi_pl(&mut self, paksa: bool) {
         if self.lkp.sedang {
             self.lkp.ulangi |= paksa;
@@ -120,7 +106,7 @@ impl App {
             }
             a.lkp.kapan = Some(Instant::now());
             if std::mem::take(&mut a.lkp.ulangi) || !a.lkp.ubah.is_empty() {
-                return a.tunda(900, |a| a.muat_isi_pl(true)); // sudah berubah lagi sementara dibaca
+                return a.tunda(900, |a| a.muat_isi_pl(true));
             }
             a.lkp.isi = v["pl"].as_array().into_iter().flatten().map(|x| (teks(x, "u"), x["l"].as_array().into_iter().flatten().filter_map(|y| y.as_str().map(String::from)).collect())).collect();
             a.susun_ada()
@@ -130,7 +116,6 @@ impl App {
         self.lkp.ada = self.lkp.isi.values().flatten().cloned().collect();
         self.segarkan_ceklis()
     }
-    /// Catat dulu di layar, sambil menunggu Spotify.
     pub fn catat_isi(&mut self, pl: &str, l: &[Isi], ada: bool) {
         let s = self.lkp.isi.entry(pl.into()).or_default();
         for x in l {
@@ -145,11 +130,9 @@ impl App {
     pub fn bercentang(&self, x: &Item) -> bool {
         x.lagu() && self.lkp.ada.contains(&x.u)
     }
-    /// Playlist yang boleh ditambahi lagu.
     pub fn playlist_sendiri(&self) -> Vec<Isi> {
         self.pustaka.iter().filter(|p| p.j() == "playlist" && !p.suka && (self.lkp.isi.contains_key(&p.u) || self.lkp.isi.is_empty() || self.punya(&p.u) == Some(true))).cloned().collect()
     }
-    /// Menu "Add to playlist": tiap playlist diberi centang kalau lagunya sudah ada di sana.
     pub fn menu_ceklis(&mut self, l: Vec<Isi>, q: Kotak, kanan: bool, pemilik: u64) {
         self.buka_opsi(q, kanan, pemilik, vec![]);
         self.isi_ceklis(l)
@@ -193,7 +176,6 @@ impl App {
     pub fn di_dalam(&self, pl: &Item, x: &Item) -> bool {
         if pl.suka { self.disukai.contains(&x.u) } else { self.lkp.isi.get(&pl.u).is_some_and(|s| s.contains(&x.u)) }
     }
-    /// Centang diklik: tambahkan yang belum ada, atau buang kalau semuanya sudah ada.
     fn alih_ceklis(&mut self, l: &[Isi], pl: &Isi) {
         let buang = l.iter().all(|x| self.di_dalam(pl, x));
         let mut m: Vec<Isi> = vec![];
@@ -204,16 +186,13 @@ impl App {
         }
         if pl.suka { self.suka_banyak(m, !buang) } else { self.ubah_isi(m, pl, !buang) }
     }
-    /// Masukkan (atau buang) beberapa lagu. Layarnya langsung berubah; kalau Spotify menolak, dikembalikan.
     pub fn ubah_isi(&mut self, l: Vec<Isi>, pl: &Isi, masuk: bool) {
         if l.is_empty() {
             return;
         }
-        // Yang dikembalikan kalau gagal cuma yang memang berubah.
         let beda: Vec<Isi> = l.iter().filter(|x| self.di_dalam(pl, x) != masuk).cloned().collect();
         self.catat_isi(&pl.u, &beda, masuk);
         let r = Ubahan { u: pl.u.clone(), n: pl.n.clone(), l: l.iter().map(|x| x.u.clone()).collect(), beda: beda.iter().map(|x| x.u.clone()).collect(), masuk };
-        // Playlist yang sama diubah satu per satu, menurut urutan kliknya.
         if self.lkp.ubah.insert(r.u.clone()) { self.kirim_isi(r) } else { self.lkp.tunggu.push(r) }
     }
     fn kirim_isi(&mut self, r: Ubahan) {
@@ -243,11 +222,10 @@ impl App {
         if self.h().x.u == u {
             self.segarkan()
         } else {
-            self.tunda(1500, |a| a.muat_pustaka()) // playlist tanpa gambar sendiri memakai cover lagu di dalamnya
+            self.tunda(1500, |a| a.muat_pustaka())
         }
         self.tunda(1200, |a| a.muat_isi_pl(true))
     }
-    /// Seperti `atur`, tapi kegagalannya juga dikabarkan ke pemanggil.
     fn kirim_ubah(&mut self, a: &'static str, u: String, l: String, n: String, lalu: impl FnOnce(&mut App, Option<String>) + Send + 'static) {
         #[cfg(feature = "uji")]
         if !crate::fitur::boleh_uji(&u) {
@@ -275,7 +253,6 @@ impl App {
             a.hati = a.disukai.contains(&a.uri);
             a.segarkan_ceklis()
         };
-        // Yang sudah benar tidak ikut dikirim, jadi tidak ikut berubah juga kalau ternyata gagal.
         let mut u: Vec<String> = vec![];
         for x in l.iter().filter(|x| x.lagu() && self.disukai.contains(&x.u) != y) {
             if !u.contains(&x.u) {
@@ -301,8 +278,6 @@ impl App {
         })
     }
 
-    // ---------- artis, album, dan radio ----------
-    /// Nama artis di bawah judul diklik: pilih mau ke artisnya atau ke albumnya.
     pub fn menu_asal(&mut self, x: &Isi, q: Kotak, pemilik: u64) {
         if x.u.is_empty() {
             return;
@@ -343,12 +318,11 @@ impl App {
             }
         })
     }
-    /// Langsung ke albumnya (atau podcastnya).
     pub fn ke_album(&mut self, x: &Isi) {
         let (u, g) = (x.u.clone(), x.g.clone());
         self.tanya(move || cari::info(&u), move |a, v| {
             let y = Item { g, ..(*Item::dari(&v["al"])).clone() };
-            if y.u.is_empty() { a.kabari("Couldn't find the album") } else { a.buka(&Rc::new(y)) }
+            if y.u.is_empty() { a.kabari("Couldn't open that page") } else { a.buka(&Rc::new(y)) }
         })
     }
     pub fn lagu_kini(&self) -> Isi {
@@ -370,7 +344,6 @@ impl App {
             a.buka(&x)
         })
     }
-    /// Playlist, album, atau mix yang sedang diputar.
     pub fn asal(&self) -> Option<Isi> {
         if self.dari.is_empty() {
             return None;
@@ -379,16 +352,13 @@ impl App {
         let cocok = |x: &&Isi| x.n == self.dari && !x.lagu() && !x.folder();
         self.pustaka.iter().chain(b.into_iter().flat_map(|b| b.untuk.iter().chain(&b.mix).chain(&b.radio).chain(&b.artis))).find(cocok).cloned().or_else(|| self.hal.iter().filter(|h| h.k == K::Isi && h.judul == self.dari).map(|h| h.x.clone()).next()).or_else(|| self.riwayat().iter().find(cocok).cloned())
     }
-    /// 0 = berurutan, 1 = acak, 2 = acak ditambah lagu yang disarankan.
     pub fn mode_acak(&self) -> usize {
         if !self.lkp.ingin_acak.unwrap_or(self.d.acak) { 0 } else if self.ya("pintar") { 2 } else { 1 }
     }
-    /// Cuma memilih mode; lagu yang sedang jalan tidak diganti dan tidak ada yang mulai diputar.
     pub fn atur_acak(&mut self, m: usize) {
         self.setelan["pintar"] = (m == 2).into();
         self.simpan_setelan();
         if !self.ada_lagu() {
-            // Belum ada lagu: diingat dulu, dan dipasang begitu ada yang diputar.
             self.lkp.ingin_acak = Some(m > 0)
         } else if self.d.acak != (m > 0) {
             self.d.acak = m > 0;
@@ -400,7 +370,6 @@ impl App {
         }
         self.kabari(["Shuffle off", "Shuffle on", "Smart Shuffle on, with recommendations mixed in"][m.min(2)])
     }
-    /// Tombol acak, dengan warna dan keterangan sesuai modenya.
     pub fn tombol_acak(&mut self, x: f32, y: f32, r: f32, u: f32, nama: [&'static str; 3]) {
         let m = self.mode_acak();
         let c = if m > 0 { hijau() } else { putih(0.88) };
@@ -409,7 +378,6 @@ impl App {
             self.k.ikon(ikon::KILAU, x + u * 0.52, y - u * 0.5, u * 0.62, hijau())
         }
     }
-    /// Lagu berganti saat smart shuffle nyala: tiap tiga lagu diselipkan satu saran.
     pub fn langkah_pintar(&mut self) {
         if let Some(y) = self.lkp.ingin_acak.take().filter(|y| *y != self.d.acak) {
             self.d.acak = y;
@@ -429,7 +397,6 @@ impl App {
         }
     }
     fn selipkan(&mut self) {
-        // Tombolnya diklik bolak-balik: sarannya tetap satu, tidak menumpuk.
         if self.lkp.memintar || self.lkp.terselip || !self.ada_lagu() || !self.uri.contains(":track:") {
             return;
         }
@@ -458,8 +425,6 @@ impl App {
         })
     }
 
-    // ---------- memilih beberapa lagu ----------
-    /// Lagu yang tampil di halaman ini, menurut urutan yang terlihat.
     pub fn daftar_kini(&mut self) -> Rc<Vec<Isi>> {
         let h = std::mem::take(self.h());
         let l = if ["playlist", "album"].contains(&h.x.j()) { self.tampak(&h) } else { Rc::new(h.lagu.clone()) };
@@ -473,7 +438,6 @@ impl App {
         self.lkp.jangkar = None;
         !std::mem::take(&mut self.lkp.pilih).is_empty()
     }
-    /// Klik di baris nomor `no` (mulai dari 1). Benar kalau kliknya dipakai untuk memilih.
     pub fn klik_pilih(&mut self, x: &Isi, no: usize) -> bool {
         if !(self.lkp.ctrl || self.lkp.shift || !self.lkp.pilih.is_empty()) {
             return false;
@@ -504,7 +468,6 @@ impl App {
             }
         }
     }
-    /// Yang dipilih, menurut urutan di halamannya.
     pub fn pilihan_urut(&mut self) -> Vec<Isi> {
         let l = self.daftar_kini();
         l.iter().filter(|x| self.terpilih(x)).cloned().collect()
@@ -567,7 +530,6 @@ impl App {
         self.buka_opsi(q, false, 0, m)
     }
 
-    // ---------- saran untuk playlist sendiri ----------
     pub fn muat_saran(&mut self, id: u64) {
         let Some(h) = self.hal.iter_mut().find(|h| h.id == id) else { return };
         if h.saran_sibuk || h.lagu.is_empty() {
@@ -589,7 +551,6 @@ impl App {
             h.saran = Some(butir(&v["lagu"]))
         })
     }
-    /// Tombol Add di lagu yang disarankan: masuk ke playlist yang sedang dibuka.
     pub fn terima_saran(&mut self, x: &Isi) {
         let h = self.h();
         if let Some(l) = &mut h.saran {
@@ -599,7 +560,6 @@ impl App {
         self.ubah_isi(vec![x.clone()], &pl, true)
     }
 
-    // ---------- yang baru dicari ----------
     pub fn catat_cari(&mut self, x: &Item) {
         if x.u.is_empty() || x.folder() {
             return;
@@ -615,7 +575,6 @@ impl App {
         butir(&self.setelan["dicari"])
     }
 
-    // ---------- susunan koleksi ----------
     pub fn susunan(&self) -> usize {
         (self.setelan["susun"].as_u64().unwrap_or(0) as usize).min(SUSUNAN.len() - 1)
     }
@@ -654,11 +613,9 @@ impl App {
         self.simpan_setelan();
         self.kabari(if ada { format!("{} unpinned", x.n) } else { format!("{} pinned to the top", x.n) })
     }
-    /// Isi kolom kiri sesudah dicari, diurutkan, dan disematkan.
     pub fn koleksi(&self, jenis: &str) -> Vec<Isi> {
         let q = if self.lkp.cari_sisi { self.lkp.saring_sisi.teks().trim().to_lowercase() } else { String::new() };
         if !q.is_empty() {
-            // Hasil cari ditampilkan rata, tanpa folder.
             let cocok = |p: &&Isi| !p.folder() && (jenis.is_empty() || p.j() == jenis) && (p.n.to_lowercase().contains(&q) || p.a.to_lowercase().contains(&q));
             return self.pustaka.iter().filter(cocok).map(|p| Rc::new(Item { lap: 0, ..(**p).clone() })).collect();
         }
@@ -672,7 +629,6 @@ impl App {
             return l;
         }
         let baru: Vec<String> = if s == 1 { self.riwayat().iter().map(|x| x.u.clone()).collect() } else { vec![] };
-        // Isi folder tetap menempel di bawah foldernya, jadi yang diurutkan tiap kelompoknya.
         let mut o = vec![];
         self.kelompok(&l, "", s, &baru, &mut o);
         o
@@ -698,7 +654,6 @@ impl App {
         }
     }
 
-    // ---------- tombol keyboard ----------
     pub fn bantuan(&mut self) {
         self.buka_dialog("Keyboard shortcuts", "", Bentuk::Tombol, |_, _| {});
         self.fokus = Fokus::Tidak
@@ -727,7 +682,6 @@ impl App {
         self.suruh(["ulang 1", "ulang 2", "ulang 0"][i]);
         self.kabari(["Repeat on", "Repeat one on", "Repeat off"][i])
     }
-    /// Tombol centang untuk lagu yang sedang jalan.
     pub fn ceklis_kini(&mut self, q: Kotak, id: u64) {
         if self.uri.contains(":track:") {
             let x = self.lagu_kini();

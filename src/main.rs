@@ -30,7 +30,6 @@ mod tampilan;
 mod tombol;
 mod web;
 
-// Bagian yang bersentuhan dengan sistem: satu untuk Windows, satu untuk Mac dan Linux.
 macro_rules! sistem {
     ($($n:ident $w:literal $u:literal),*) => { $(
         #[cfg(windows)]
@@ -62,7 +61,6 @@ fn main() {
     match a.first().map(String::as_str) {
         Some("--pasang") => return pasang::pasang(),
         Some("--copot") => return pasang::copot(),
-        // Tanpa ikon di tray, jendela yang tersembunyi tidak bisa dipanggil lagi, jadi dibuka seperti biasa.
         Some("--di-tray") if setara::tersimpan("baki") => jendela::DI_TRAY.store(true, std::sync::atomic::Ordering::Relaxed),
         _ => {}
     }
@@ -72,7 +70,6 @@ fn main() {
     if let Some(u) = a.first().and_then(|t| setara::tautan(t)) {
         let _ = jendela::AWAL.set(u);
     }
-    // Halofy sudah terbuka: cukup dimunculkan.
     if !jendela::sendirian(a.first().is_some_and(|x| x == "--di-tray")) {
         return;
     }

@@ -14,7 +14,6 @@ use windows::Win32::System::JobObjects::*;
 pub const SUMBER: &str = "https://soloist-builds.spotifycdn.com/soloist_release_windows_x86_64.zip";
 pub const PROGRAM: &str = "soloist.exe";
 
-/// Dijalankan tanpa jendela hitam.
 pub fn proses(f: impl AsRef<OsStr>) -> Command {
     let mut c = Command::new(f);
     c.creation_flags(0x0800_0000);
@@ -42,7 +41,6 @@ pub fn asli(f: &Path) -> bool {
             let s = if p.is_null() { std::ptr::null_mut() } else { WTHelperGetProvSignerFromChain(p, 0, false, 0) };
             if !s.is_null() && (*s).csCertChain > 0 && !(*s).pasCertChain.is_null() {
                 let mut t = [0u16; 128];
-                // 2.5.4.10 = nama perusahaan di sertifikatnya.
                 let oid = windows::core::s!("2.5.4.10");
                 let k = CertGetNameStringW((*(*s).pasCertChain).pCert, CERT_NAME_ATTR_TYPE, 0, Some(oid.0 as *const _), Some(&mut t));
                 nama = String::from_utf16_lossy(&t[..(k as usize).saturating_sub(1)])

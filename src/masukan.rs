@@ -10,7 +10,6 @@ use std::time::Instant;
 impl App {
     pub fn aktif(&mut self) {
         self.wara = Instant::now();
-        // Baru saja diperiksa: tidak perlu diulang.
         if self.periksa.elapsed().as_secs() >= 4 {
             self.periksa = Instant::now();
             self.kembali()
@@ -51,7 +50,6 @@ impl App {
         let e = self.kena.iter().rev().find(|e| e.q.isi(x, y)).map(|e| (e.id, e.tarik, e.q));
         let i = e.map_or(0, |e| e.0);
         if dua {
-            // Klik dua kali di kolom kiri: langsung diputar.
             if let Some(x) = self.st.sisi.iter().find(|s| s.0 == i && !s.1.folder()).map(|s| s.1.clone()) {
                 return self.putar(&x, i, false, None);
             }
@@ -81,7 +79,6 @@ impl App {
             }
             return;
         }
-        // Daftar pencarian terakhir menempel di kotak carinya, jadi belum boleh hilang sebelum tombolnya dilepas.
         let baru = self.kena.iter().any(|e| e.id == id("baru-dicari") && e.q.isi(x, y));
         if self.dialog.is_none() && !baru {
             self.fokus = Fokus::Tidak
@@ -104,11 +101,9 @@ impl App {
         }
         let t = self.tekan.take();
         if let Some(l) = self.seret.take() {
-            // Dijatuhkan di kolom kiri: lagu ke playlist, playlist ke folder. Atau di daftar yang urutannya bisa diubah.
             if let Some(p) = self.sasaran.iter().find(|s| s.0.isi(x, y)).map(|s| s.1.clone()) {
                 if l.putaran() && p.j() == "playlist" {
                     if self.lkp.pilih.len() > 1 && self.terpilih(&l) {
-                        // Menyeret salah satu lagu yang dipilih membawa semuanya.
                         let m = self.pilihan_urut();
                         self.lepas_pilihan();
                         self.masukkan(m, &p)
@@ -134,7 +129,6 @@ impl App {
         }
     }
     pub fn batal_tekan(&mut self) {
-        // Tangkapan mouse direbut (misalnya alt-tab): geseran yang belum dilepas dibatalkan.
         if self.tarik == Some(Tarik::Waktu) {
             self.geser = None
         }
@@ -191,7 +185,6 @@ impl App {
         let i = self.daerah(x);
         self.gulir_mut(i).geser(j)
     }
-    /// 0 sembunyi, 1 panah, 2 tangan, 3 teks, 4 gulir.
     pub fn rupa_kursor(&self) -> usize {
         if self.diam() {
             return 0;
@@ -207,7 +200,6 @@ impl App {
         }
     }
 
-    // ---------- keyboard ----------
     pub fn isian_mut(&mut self) -> Option<&mut Isian> {
         match self.fokus {
             Fokus::Cari => Some(&mut self.cari),
@@ -239,7 +231,6 @@ impl App {
         if std::mem::take(&mut self.telan) || c < 32 || c == 127 {
             return;
         }
-        // Emoji datang dalam dua potong.
         let t = if (0xd800..0xdc00).contains(&c) {
             self.potong_huruf = c;
             return;
@@ -253,7 +244,6 @@ impl App {
             self.diubah()
         }
     }
-    /// Benar kalau tombolnya dipakai.
     pub fn tombol_tekan(&mut self, k: VIRTUAL_KEY, ctrl: bool, shift: bool, alt: bool, ulang: bool) -> bool {
         self.wara = Instant::now();
         self.telan = false;
@@ -281,7 +271,6 @@ impl App {
             return self.tombol_isian(k, ctrl, shift);
         }
         if self.dialog.is_some() {
-            // Pertanyaan ya atau tidak: Enter untuk setuju, tombol lain tidak berpengaruh.
             if k == VK_RETURN && !ulang {
                 self.telan = true;
                 self.dialog_simpan()
@@ -416,7 +405,6 @@ impl App {
             self.lompat_geser(if k == VK_UP { -1 } else { 1 });
             return true;
         }
-        // Dari kotak cari pun tombol pintas untuk pindah halaman tetap jalan.
         if ctrl && !matches!(self.fokus, Fokus::Nama | Fokus::Ket) && [VK_K, VK_H, VK_L, VK_Q, VK_OEM_COMMA].contains(&k) {
             self.fokus = Fokus::Tidak;
             return self.tombol_tekan(k, ctrl, shift, false, false);
@@ -465,7 +453,6 @@ impl App {
         }
         true
     }
-    /// Tab: pindah ke tombol berikutnya yang terlihat.
     fn pindah_fokus(&mut self, d: i32) {
         let batas = self.opsi.is_some().then(|| self.kena.iter().find(|e| e.id == id("opsi")).map(|e| e.q)).flatten().unwrap_or(kotak(0.0, 0.0, self.w, self.t));
         let mut l: Vec<u64> = vec![];
@@ -475,7 +462,6 @@ impl App {
             }
         }
         if self.opsi.is_some() {
-            // Cuma pilihan di dalam menunya.
             let semua: Vec<u64> = (0..60).map(|i| id(("opsi", i as usize))).collect();
             l.retain(|x| semua.contains(x))
         }

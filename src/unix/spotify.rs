@@ -4,7 +4,6 @@ use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// Keras suara tidak bisa dibaca di semua sistem ini, jadi latar liriknya bergerak pelan saja.
 pub fn meter() {}
 pub fn puncak(_: &()) -> f32 {
     let t = (crate::data::kini() % 1_000_000) as f32 / 1000.0;

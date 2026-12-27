@@ -8,7 +8,6 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-/// Isian dialog "Edit details". u kosong berarti playlist baru.
 pub struct Rincian {
     pub u: String,
     pub ket: Isian,
@@ -16,36 +15,26 @@ pub struct Rincian {
     pub g: String,
     pub berkas: Option<PathBuf>,
     pub foto: Option<(Bitmap, Mentah)>,
-    /// Lagu yang langsung dimasukkan ke playlist baru.
     pub lagu: Vec<Isi>,
 }
 pub enum Bentuk {
-    /// Satu kotak isian, dengan tulisan samarnya.
     Nama(&'static str),
-    /// Pertanyaan sebelum menghapus, dengan nama tombolnya.
     Tanya(String, &'static str),
-    /// Sebagian sudah ada di playlist: penjelasannya, tombol utama, dan tombol keduanya.
     Ada(String, &'static str, Option<(&'static str, Aksi)>),
     Rincian(Box<Rincian>),
-    /// Langkah-langkah menyiapkan Halofy tanpa aplikasi Spotify.
     Siap(crate::siap::Siap),
-    /// Daftar tombol keyboard.
     Tombol,
-    /// Lompat ke halaman atau playlist.
     Lompat,
 }
-/// Daftar yang urutannya bisa diubah dengan diseret.
 #[derive(Clone)]
 pub struct Sela {
     pub q: Kotak,
-    /// Letak baris pertama dan tinggi tiap baris.
     pub y0: f32,
     pub tb: f32,
     pub l: Rc<Vec<Isi>>,
     pub antre: bool,
 }
 impl Sela {
-    /// Disisipkan sebelum baris ke berapa.
     pub fn di(&self, y: f32) -> usize {
         ((y - self.y0) / self.tb).round().clamp(0.0, self.l.len() as f32) as usize
     }
@@ -53,11 +42,9 @@ impl Sela {
 pub const URUTAN: [&str; 7] = ["Custom order", "Title", "Artist", "Album", "Duration", "Date added", "Plays"];
 
 impl App {
-    // ---------- mengubah playlist ----------
     pub fn punya(&self, u: &str) -> Option<bool> {
         self.milik.get(u).copied()
     }
-    /// Pastikan dulu playlist itu milik sendiri, lalu lanjutkan.
     fn tanya_tentang(&mut self, x: &Isi, f: impl FnOnce(&mut App, Isi, Value) + 'static) {
         let u = x.u.clone();
         // Rc tidak boleh pindah utas, jadi kelanjutannya dititipkan di sini dulu.
@@ -74,7 +61,6 @@ impl App {
         })
     }
     pub fn edit_playlist(&mut self, x: &Isi) {
-        // Halamannya sedang terbuka: isinya sudah ada, jadi langsung tampil.
         let g = self.rinci(x).g;
         let h = self.h();
         if h.x.u == x.u && h.punya && h.sudah > 0 {
@@ -94,12 +80,10 @@ impl App {
             a.buka_dialog("Edit details", &teks(&v, "n"), Bentuk::Rincian(Box::new(r)), |_, _| {})
         })
     }
-    /// `lagu`: yang langsung dimasukkan. Boleh juga satu playlist atau album, disalin semua isinya.
     pub fn buat_baru(&mut self, lagu: Vec<Isi>) {
         let r = Rincian { u: String::new(), ket: Isian::baru("").panjang(), publik: false, g: lagu.first().map_or(String::new(), |x| x.g.clone()), berkas: None, foto: None, lagu };
         self.buka_dialog("New playlist", "", Bentuk::Rincian(Box::new(r)), |_, _| {})
     }
-    /// Pilih foto dari laptop untuk sampul.
     pub fn pilih_sampul(&mut self) {
         if std::mem::replace(&mut self.memilih, true) {
             return;
@@ -127,7 +111,6 @@ impl App {
         if !boleh_uji(&u) {
             return println!("simpan_playlist {u} {n} {ket} {publik} {berkas:?}");
         }
-        // Playlist yang sudah ada langsung tampil berubah; kalau Spotify menolak, dikembalikan.
         let lama = (!u.is_empty()).then(|| {
             let h = self.hal.iter().find(|h| h.x.u == u);
             let k = h.map_or((String::new(), false), |h| (h.ket.clone(), h.publik));
@@ -206,7 +189,6 @@ impl App {
         }
         self.simpan_setelan()
     }
-    /// Sampul baru langsung tampil dari laptop, lalu diganti alamat aslinya begitu Spotify selesai mengolahnya.
     fn sampul_baru(&mut self, u: &str, m: &Mentah) {
         let g = format!("lokal:{u}:{}", crate::data::kini());
         self.g.titip(&g, &self.k, m);
@@ -260,7 +242,6 @@ impl App {
             })
         })
     }
-    /// Buang satu isi koleksi dari semua tempat yang menampilkannya.
     fn lupakan(&mut self, u: &str) {
         self.pustaka.retain(|x| x.u != u);
         self.milik.remove(u);
@@ -275,7 +256,6 @@ impl App {
             l.retain(|y| *y != json!(u))
         }
         self.simpan_setelan();
-        // Halamannya juga dibuang dari jejak maju dan mundur, supaya tombol Back tidak membuka yang sudah dihapus.
         for i in (1..self.hal.len()).rev() {
             if self.hal[i].k == K::Isi && self.hal[i].x.u == u {
                 self.hal.remove(i);
@@ -315,8 +295,6 @@ impl App {
         })
     }
 
-    // ---------- urutan ----------
-    /// Pindahkan lagu di playlist yang sedang dibuka: nomor `dari` ke sebelum nomor `ke`.
     pub fn urutkan(&mut self, dari: usize, ke: usize) {
         if ke == dari || ke == dari + 1 || !self.h().punya {
             return;
@@ -326,7 +304,6 @@ impl App {
         let x = h.lagu.remove(i);
         let j = h.lagu.iter().position(|y| y.p >= Some(ke)).unwrap_or(h.lagu.len());
         h.lagu.insert(j, x.clone());
-        // Nomor urut lain ikut bergeser, termasuk yang tidak ditampilkan.
         let akhir = if ke > dari { ke - 1 } else { ke };
         for y in h.lagu.iter_mut() {
             let Some(p) = y.p else { continue };
@@ -351,12 +328,10 @@ impl App {
             }
         })
     }
-    /// Lagu yang diseret dilepas di atas daftar. Benar kalau dipakai.
     pub fn jatuhkan(&mut self, x: &Isi, kx: f32, ky: f32) -> bool {
         let Some(s) = self.sela.iter().find(|s| s.q.isi(kx, ky)).cloned() else { return false };
         let n = s.di(ky);
         if s.antre {
-            // Cuma di dalam kelompoknya sendiri: antrean buatan sendiri, atau lanjutan playlist.
             let (Some(i), Some(a)) = (x.i, s.l.first().and_then(|y| y.i)) else { return false };
             if soloist::nyala() {
                 self.kabari("The queue order can only be changed in the Spotify app")
@@ -379,7 +354,6 @@ impl App {
             }
             return true;
         }
-        // Nomor asli lagu yang akan ada di bawahnya.
         let ke = s.l.get(n).and_then(|y| y.p).or_else(|| s.l.last().and_then(|y| y.p).map(|p| p + 1)).unwrap_or(0);
         match x.p.filter(|p| self.h().lagu.iter().any(|y| y.p == Some(*p) && y.u == x.u)) {
             Some(p) if self.memindah == 0 => self.urutkan(p, ke),
@@ -401,7 +375,6 @@ impl App {
         }
         true
     }
-    /// Lagu yang ditampilkan sesudah disaring dan diurutkan. Dihitung ulang hanya kalau ada yang berubah.
     pub fn tampak(&mut self, h: &Halaman) -> Rc<Vec<Isi>> {
         let cari = if self.saring_buka { self.saring_lagu.teks().trim().to_lowercase() } else { String::new() };
         let k = format!("{} {} {} {} {} {} {cari}", h.id, h.lagu.len(), h.versi, h.urut, h.turun, if h.urut == 4 || h.urut == 6 { self.rinci.len() } else { 0 });
@@ -414,7 +387,6 @@ impl App {
             2 => l.sort_by_cached_key(|x| x.a.to_lowercase()),
             3 => l.sort_by_cached_key(|x| x.m.to_lowercase()),
             4 => l.sort_by_key(|x| self.rinci.get(&x.u).map_or(i64::MAX, |r| r.d as i64)),
-            // Dua ini mulai dari yang terbaru dan yang paling sering diputar.
             5 => l.sort_by(|a, b| b.t.cmp(&a.t)),
             6 => l.sort_by_key(|x| std::cmp::Reverse(self.rinci.get(&x.u).map_or(0, |r| r.n))),
             _ => {}
@@ -431,7 +403,6 @@ impl App {
         self.saring_lagu = Isian::default();
         self.fokus = if y { Fokus::Saring } else { Fokus::Tidak }
     }
-    /// Kepala kolom diklik: urutkan, lalu dibalik, lalu kembali ke urutan aslinya.
     pub fn urut_kolom(&mut self, n: u8) {
         self.ganti_hal();
         let h = self.h();
@@ -455,8 +426,6 @@ impl App {
         self.buka_opsi(q, true, id, l)
     }
 
-    // ---------- folder ----------
-    /// Yang terlihat di kolom kiri: isi folder yang tertutup dilewati.
     pub fn terlihat(&self, x: &Item) -> bool {
         let mut f = x.f.clone();
         while !f.is_empty() {
@@ -520,7 +489,6 @@ impl App {
             }),
         ]
     }
-    /// Tombol tambah di kolom kiri.
     pub fn menu_tambah(&mut self, q: Kotak, id: u64) {
         let mut l = vec![pilihan("New playlist", |a| a.buat_baru(vec![]))];
         if !soloist::nyala() {
@@ -529,8 +497,6 @@ impl App {
         self.buka_opsi(q, false, id, l)
     }
 
-    // ---------- menu playlist, album, artis, podcast ----------
-    /// Ganti isi menu yang sedang terbuka (menu bertingkat).
     pub fn isi_opsi(&mut self, l: Vec<Pilih>) {
         if let Some(o) = &mut self.opsi {
             o.isi = l;
@@ -635,11 +601,9 @@ impl App {
         }
         l
     }
-    /// Klik kanan, atau tombol titik tiga di halamannya.
     pub fn menu_isi(&mut self, x: &Isi, q: Kotak, kanan: bool, pemilik: u64) {
         let l = self.isi_menu(x);
         self.buka_opsi(q, kanan, pemilik, l);
-        // Playlist di koleksi: tanyakan dulu milik siapa, lalu pilihannya dilengkapi.
         if x.j() == "playlist" && !x.suka && self.punya(&x.u).is_none() && self.pustaka.iter().any(|p| p.u == x.u) {
             if let Some(o) = &mut self.opsi {
                 o.untuk = x.u.clone()
@@ -657,7 +621,6 @@ impl App {
         }
     }
 
-    // ---------- Jam: dengar bareng ----------
     pub fn menu_jam(&self, v: &Value) -> Vec<Pilih> {
         if !v.is_object() {
             return vec![];
@@ -691,7 +654,6 @@ impl App {
         l
     }
 
-    // ---------- timer tidur dan kecepatan ----------
     pub fn atur_tidur(&mut self, menit: Option<u64>) {
         self.tidur_no += 1;
         let no = self.tidur_no;
@@ -714,7 +676,6 @@ impl App {
         self.tidur_akhir = false;
         self.hentikan(self.tidur_no, 0)
     }
-    /// Pas di sela dua lagu Spotify sebentar tidak mengaku sedang memutar, jadi dicoba lagi beberapa detik.
     fn hentikan(&mut self, no: u32, n: u32) {
         if self.tidur_no != no {
             return;
@@ -755,7 +716,6 @@ impl App {
         }
         l
     }
-    /// Tambahan untuk menu titik tiga di bar bawah.
     pub fn menu_dengar(&mut self) -> Vec<Pilih> {
         let t = match self.tidur {
             Some(t) => format!("Sleep timer: {} min left", t.saturating_duration_since(Instant::now()).as_secs() / 60 + 1),
@@ -782,7 +742,6 @@ impl App {
         }
         l
     }
-    /// Tambahan untuk menu profil.
     pub fn menu_spotify(&self) -> Vec<Pilih> {
         let mut p = pilihan("Hide Spotify in the background", |a| {
             let y = !hemat::nyala();
@@ -798,12 +757,14 @@ impl App {
 fn tautan_jam(k: &str) -> String {
     format!("https://open.spotify.com/socialsession/{k}")
 }
-/// Diuji dengan server Spotify tiruan di laptop ini, jadi semuanya boleh dijalankan sungguhan.
 #[cfg(feature = "uji")]
 pub fn tiruan() -> bool {
-    soloist::nyala() && std::env::var_os("HALO_UJI_API").is_some()
+    soloist::nyala() && terkurung()
 }
-/// Saat diuji, yang boleh benar-benar berubah cuma playlist khusus uji.
+/// Uji dengan data tiruan tidak boleh menyentuh aplikasi Spotify sungguhan, walau modenya dipindah.
+pub fn terkurung() -> bool {
+    cfg!(feature = "uji") && std::env::var_os("HALO_UJI_API").is_some()
+}
 #[cfg(feature = "uji")]
 pub fn boleh_uji(u: &str) -> bool {
     tiruan() || !u.is_empty() && std::env::var("HALO_UJI_PL").is_ok_and(|x| x == u)

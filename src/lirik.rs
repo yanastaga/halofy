@@ -28,7 +28,6 @@ pub fn norm(s: &str) -> String {
     let b = TANDA.replace_all(&a, "").to_lowercase().replace('&', "and");
     BUKAN_HURUF.replace_all(&b, " ").trim().to_string()
 }
-/// Buang embel-embel yang bikin judul nggak ketemu: (feat. X), - Remastered 2011, dan sejenisnya.
 pub fn clean(t: &str) -> String {
     let a = EMBEL.replace_all(t, "").into_owned();
     let b = EMBEL2.replace(&a, "").trim().to_string();
@@ -45,7 +44,6 @@ fn api() -> String {
     }
     "https://lrclib.net/api/".into()
 }
-/// Kalau tiga detik belum dijawab, permintaan yang sama dikirim sekali lagi lewat sambungan lain; yang dipakai yang lebih dulu berhasil.
 fn minta(u: String) -> Result<ureq::Response, Box<ureq::Error>> {
     let (k, t) = mpsc::channel();
     let kirim = |k: mpsc::Sender<_>, u: String| drop(std::thread::spawn(move || k.send(agen().get(&u).timeout(Duration::from_secs(12)).call().map_err(Box::new))));
@@ -119,7 +117,6 @@ fn read_lrc(t: &str) -> Vec<Lrc> {
         })
         .collect()
 }
-/// Beda waktu dua versi lirik (nilai tengah dari baris yang teksnya sama), dalam milidetik.
 fn shift(a: &[Lrc], b: &[Lrc]) -> Option<i64> {
     let mut m = HashMap::new();
     for x in a {
@@ -138,7 +135,6 @@ fn shift(a: &[Lrc], b: &[Lrc]) -> Option<i64> {
 fn huruf(s: &str) -> bool {
     HURUF.is_match(s)
 }
-/// Kurung suara latar kadang menempel ke kata sebelah: "(woah)kata" jadi "(woah) kata".
 fn renggang(s: &str) -> String {
     let mut o = String::with_capacity(s.len() + 8);
     for (i, c) in s.char_indices() {
@@ -168,7 +164,6 @@ fn angka(l: &str, awal: &str) -> Option<i64> {
     let s = l.strip_prefix(awal)?.trim_start();
     s[..s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len())].parse().ok()
 }
-/// Lyricsfile berisi waktu asli tiap baris dan tiap kata.
 fn read_file(y: &str) -> Vec<Baris> {
     struct Mentah {
         t: Option<i64>,
@@ -198,7 +193,6 @@ fn read_file(y: &str) -> Vec<Baris> {
     let mut o: Vec<Baris> = out
         .into_iter()
         .filter_map(|o| {
-            // suku kata digabung lagi jadi kata utuh
             let (mut w, mut open): (Vec<Kata>, bool) = (vec![], false);
             for (t, s) in &o.p {
                 let s = renggang(s);
@@ -228,7 +222,6 @@ fn read_file(y: &str) -> Vec<Baris> {
 fn kalimat(o: &Baris) -> String {
     o.w.iter().map(|x| x.1.as_str()).collect::<Vec<_>>().join(" ")
 }
-/// Versi yang beda-beda saja: satu file sering disalin ke banyak catatan, dan salinannya tidak menambah bukti.
 fn unik(l: &[Vec<Lrc>]) -> Vec<Vec<Lrc>> {
     let mut o: Vec<Vec<Lrc>> = vec![];
     for a in l.iter().filter(|a| !a.is_empty()) {
@@ -239,7 +232,6 @@ fn unik(l: &[Vec<Lrc>]) -> Vec<Vec<Lrc>> {
     }
     o
 }
-/// Baris yang waktunya jauh dari kesepakatan minimal tiga versi lain ditarik ke sana. Akhir barisnya tetap.
 fn luruskan(l: &mut [Baris], u: &[Vec<Lrc>]) {
     for i in 0..l.len() {
         let (s, t0) = (norm(&kalimat(&l[i])), l[i].w[0].0);
@@ -272,7 +264,6 @@ fn luruskan(l: &mut [Baris], u: &[Vec<Lrc>]) {
         o.t = o.w[0].0;
     }
 }
-/// Untuk lirik tanpa waktu per kata: baris yang menyimpang ditarik kalau minimal dua versi lain sepakat waktunya.
 fn luruskan_baris(t: &str, peers: &[Vec<Lrc>]) -> String {
     let l = read_lrc(t);
     let lain: Vec<Vec<Lrc>> = unik(peers).into_iter().filter(|p| !(p.len() == l.len() && p.iter().zip(&l).all(|(x, y)| x.t == y.t))).collect();
@@ -299,7 +290,6 @@ fn luruskan_baris(t: &str, peers: &[Vec<Lrc>]) -> String {
         .collect();
     o.join("\n")
 }
-/// Kata yang waktunya nyaris berhimpit diberi jarak, selama masih muat sebelum kata berikutnya.
 fn renggangkan(w: &mut [Kata], end: Option<i64>) {
     let mut i = 0;
     while i < w.len() {
@@ -324,7 +314,6 @@ fn kata(h: &Value) -> bool {
 fn durasi(h: &Value) -> f64 {
     h["duration"].as_f64().unwrap_or(0.0)
 }
-/// Susun hasil untuk halaman. Waktu per kata dipakai kalau ada dan tidak bertentangan dengan versi lirik lainnya.
 fn build(hit: &Value, peers: &[Vec<Lrc>]) -> Value {
     let mut l = if kata(hit) { read_file(teks(hit, "lyricsfile")) } else { vec![] };
     let lrc = read_lrc(teks(hit, "syncedLyrics"));
@@ -336,7 +325,6 @@ fn build(hit: &Value, peers: &[Vec<Lrc>]) -> Value {
         let beda: Vec<i64> = u.iter().filter_map(|p| shift(&own, p)).collect();
         let lawan = beda.iter().filter(|d| d.abs() >= 700).count();
         let akhir = l[l.len() - 1].t;
-        // Cuma satu versi yang menentang dan versi itu habis jauh sebelum lagunya selesai: yang salah versi itu, bukan waktu per katanya.
         let pendek = lawan == 1 && beda.len() == 1 && akhir as f64 <= durasi(hit) * 1000.0 && lrc.last().is_some_and(|x| akhir - x.t > 10000);
         if lawan * 2 <= beda.len() && med(beda.clone()).is_none_or(|m| m.abs() < 700) || pendek {
             if !pendek {
@@ -381,7 +369,6 @@ fn pick(list: &Value, s: &Data) -> Option<Pilihan> {
         })
         .collect();
     let lrc: Vec<Vec<Lrc>> = ok.iter().map(|x| read_lrc(teks(x, "syncedLyrics"))).collect();
-    // Tiap versi dibandingkan: yang waktunya disepakati paling banyak versi lain didahulukan, yang menyimpang sendirian ditinggal.
     let u = unik(&lrc);
     let agree: Vec<usize> = lrc.iter().map(|a| if a.is_empty() { 0 } else { u.iter().filter(|b| shift(a, b).is_some_and(|d| d.abs() <= 350)).count() }).collect();
     let top = agree.iter().copied().max().unwrap_or(1).max(1) as f64;
@@ -396,7 +383,6 @@ fn pick(list: &Value, s: &Data) -> Option<Pilihan> {
     let b = (0..ok.len()).min_by(|p, q| nilai(*p).total_cmp(&nilai(*q)))?;
     Some(Pilihan { x: ok[b].clone(), peers: lrc.into_iter().filter(|a| !a.is_empty()).collect() })
 }
-/// Lagu kolaborasi sering tercatat atas nama artis fiturnya, dan kadang cuma versi itu yang punya waktu per kata.
 fn fitur(s: &Data) -> Vec<String> {
     let mut a: Vec<String> = ARTIS.split(&s.artist).skip(1).map(String::from).collect();
     if let Some(m) = FITUR.captures(&s.title) {
@@ -411,7 +397,6 @@ fn fitur(s: &Data) -> Vec<String> {
     }
     o
 }
-/// Pencarian jalan di latar, hasilnya diambil belakangan kalau dibutuhkan.
 fn latar(url: String) -> mpsc::Receiver<Result<Value, String>> {
     let (k, t) = mpsc::channel();
     std::thread::spawn(move || k.send(ask(&url)));
@@ -429,7 +414,6 @@ fn online(s: &Data) -> Result<Value, String> {
     if s.end > 0 {
         o += &format!("&duration={}", bulat(s.end as f64 / 1000.0))
     }
-    // Semua pencarian jalan barengan supaya tidak saling menunggu.
     let lain: Vec<_> = fitur(s).iter().map(|a| latar(cari(&title, a))).collect();
     let exact = latar(o);
     let synced = |h: &Option<Pilihan>| h.as_ref().is_some_and(|h| !teks(&h.x, "syncedLyrics").is_empty());
@@ -442,7 +426,6 @@ fn online(s: &Data) -> Result<Value, String> {
             hit = Some(Pilihan { x: g, peers: vec![] })
         }
     }
-    // Pencariannya gagal tapi catatan persisnya ada: cukup itu dulu.
     if !synced(&hit) {
         ketemu?;
     }
@@ -454,7 +437,6 @@ fn online(s: &Data) -> Result<Value, String> {
         return Ok(json!({"status": if instrumental(&h) { "instrumental" } else { "plain" }}));
     }
     if !kata(&h.x) {
-        // dipakai hanya kalau judul, durasi, dan waktu barisnya cocok
         let (dasar, t) = (read_lrc(teks(&h.x, "syncedLyrics")), norm(&title));
         for l in lain {
             let Ok(Ok(Value::Array(l))) = l.recv() else { continue };
@@ -475,7 +457,6 @@ pub fn find(s: &Data) -> Value {
     } else if let Ok(b) = std::fs::read(folder().join(format!("{} - {}.lrc", aman(&s.artist), aman(&s.title)))) {
         json!({"status":"ok","lrc":String::from_utf8_lossy(&b),"words":{}})
     } else {
-        // durasi dari Spotify suka bergeser 1 ms di awal lagu
         CACHE.ambil(&format!("{key}|{}", bulat(s.end as f64 / 2000.0)), || online(s)).unwrap_or_else(|e| json!({"status":"error","why":e}))
     };
     o["key"] = key.into();
@@ -491,9 +472,7 @@ mod tes {
         let t = "[ar: x]\n[00:10.00] Satu dua\n[00:15.00] Tiga empat\n[00:20.00] Lima enam\n[00:25.00] Tujuh";
         let l = |p: &[Vec<Lrc>]| read_lrc(&luruskan_baris(t, p)).iter().map(|b| b.t).collect::<Vec<_>>();
         let sama = vec![10_000, 15_000, 20_000, 25_000];
-        // Dua versi lain sepakat: baris kedua ditarik, sisanya tetap.
         assert_eq!(l(&[v([10_000, 15_000, 20_000, 25_000]), v([10_100, 13_900, 20_100, 25_050]), v([9_950, 14_000, 19_900, 25_100])]), [10_000, 14_000, 20_000, 25_000]);
-        // Cuma satu yang beda, atau dua yang saling bertentangan: tidak diubah.
         assert_eq!(l(&[v([10_100, 13_900, 20_100, 25_050])]), sama);
         assert_eq!(l(&[v([10_100, 13_900, 20_100, 25_050]), v([10_000, 16_200, 20_000, 25_100])]), sama)
     }
@@ -516,7 +495,6 @@ mod tes {
             let u = unik(&lain);
             let geser: Vec<i64> = u.iter().filter_map(|x| shift(&punya, x)).collect();
             let setuju = geser.iter().filter(|x| x.abs() <= 350).count();
-            // Tiap baris terhadap baris terdekat yang teksnya sama di versi lain.
             let beda: Vec<i64> = punya.iter().filter_map(|a| med(u.iter().filter_map(|x| x.iter().filter(|b| b.s == a.s).map(|b| b.t - a.t).min_by_key(|d| d.abs()).filter(|d| d.abs() < 5000)).collect())).collect();
             let jauh = beda.iter().filter(|x| x.abs() > 700).collect::<Vec<_>>();
             println!("{:<34} {:<6} kata={:<5} baris={:<3} versi={:<2} setuju={:<2} geser={:<6} terbanding={:<3} meleset={jauh:?} unduh={lama}ms", k[1].chars().take(34).collect::<String>(), teks(&v, "status"), v["words"].as_object().is_some_and(|w| !w.is_empty()), punya.len(), u.len(), setuju, med(geser).map_or("-".into(), |x| x.to_string()), beda.len());

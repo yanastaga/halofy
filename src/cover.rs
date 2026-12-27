@@ -1,4 +1,4 @@
-// Mencari cover versi besar di iTunes dan Deezer barengan; yang menjawab duluan dipakai duluan. Halaman yang memastikan gambarnya sama dengan cover dari Spotify.
+// Mencari cover versi besar di iTunes dan Deezer barengan; yang menjawab duluan dipakai duluan.
 use crate::data::{agen, kunci, sandi, sistem, Data, Simpanan};
 use crate::lirik::{artis_utama, clean, norm};
 use regex::Regex;
@@ -27,7 +27,6 @@ fn get(u: &str) -> Result<ureq::Response, String> {
 }
 static SINGLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i) - (single|ep)$").unwrap());
 static EDISI: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?-u:\b)(edition|version|explicit)(?-u:\b)").unwrap());
-/// Nama album dibandingkan lengkap dengan edisinya: versi biasa dan Deluxe sering bergambar hampir sama tapi bukan cover yang sama.
 fn edisi(a: &str) -> String {
     EDISI.replace_all(&norm(&SINGLE.replace(a, "")), "").split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -67,7 +66,6 @@ fn load(u: &str) -> Result<Arc<Gambar>, String> {
         Ok(Arc::new(Gambar { isi }))
     })
 }
-/// Cover dari server Spotify. Yang diminta besar = ukuran aslinya, selain itu 640 titik.
 fn alamat(u: &str, besar: bool) -> Option<String> {
     let id = u.strip_prefix("https://i.scdn.co/image/ab67616d").filter(|x| x.len() == 32 && x.bytes().all(|c| c.is_ascii_hexdigit()))?;
     Some(format!("https://i.scdn.co/image/ab67616d{}{}", if besar { "000082c1" } else { "0000b273" }, &id[8..]))
@@ -85,7 +83,6 @@ pub fn spotify(u: &str, besar: bool) -> Option<Arc<Vec<u8>>> {
         if b.is_empty() { Err("kosong".into()) } else { Ok(Arc::new(b)) }
     }).ok()
 }
-/// Sudah ada di memori, tanpa mengunduh.
 pub fn siap(u: &str, besar: bool) -> Option<Arc<Vec<u8>>> {
     SPOTIFY.lihat(&alamat(u, besar)?)
 }
@@ -107,7 +104,6 @@ struct Hasil {
     selesai: u8,
 }
 type Cari = Arc<(Mutex<Hasil>, Condvar)>;
-/// Dua sumber diadu sampai gambar pertamanya selesai terunduh; sisanya jadi cadangan di belakang.
 fn search(s: &Data) -> Cari {
     let c: Cari = Arc::default();
     let q = sandi(&format!("{} {}", artis_utama(s), clean(&s.title)));
@@ -132,7 +128,6 @@ fn search(s: &Data) -> Cari {
     }
     c
 }
-/// Gambar kandidat ke-i untuk lagu ini, atau kosong kalau sudah habis.
 pub fn art(s: &Data, i: usize) -> Result<Option<(Arc<Gambar>, bool)>, String> {
     static LISTS: LazyLock<Simpanan<Cari>> = LazyLock::new(|| Simpanan::baru(200));
     if s.title.is_empty() {
@@ -153,7 +148,6 @@ pub fn art(s: &Data, i: usize) -> Result<Option<(Arc<Gambar>, bool)>, String> {
     x.map(|x| load(&x.url).map(|g| (g, x.pas))).transpose()
 }
 
-/// Sampai versi 4.6.1 cover disimpan juga di laptop. Sekarang cukup di memori, jadi sisanya dibersihkan.
 pub fn buang_simpanan() {
     let d = sistem().join("simpanan");
     for f in std::fs::read_dir(&d).into_iter().flatten().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "jpg")) {

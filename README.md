@@ -52,7 +52,7 @@ Every panel is lit by the song you are playing. Change the song and the whole wi
 | **App size** | One file of about 9 MB on Windows |
 | **Memory** | 175 to 215 MB |
 | **Processor** | About 10% of one core while playing |
-| **Kept on disk** | Settings, your login and song lists. No lyrics or covers |
+| **Kept on disk** | Settings, your login and song lists. No lyrics or covers. Soloist keeps its own song cache, up to 100 MB |
 | **Drawn with** | OpenGL, no web view |
 
 Measured on our Windows laptop. The Soloist player described below runs next to it and used about 85 MB more.

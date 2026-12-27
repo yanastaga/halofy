@@ -23,7 +23,6 @@ pub fn proses(f: impl AsRef<OsStr>) -> Command {
         use std::os::unix::process::CommandExt;
         let induk = std::process::id();
         c.pre_exec(move || {
-            // Kalau Halofy keburu hilang di sela ini, sinyalnya tidak akan pernah datang.
             if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) != 0 || libc::getppid() as u32 != induk {
                 return Err(std::io::Error::last_os_error());
             }
@@ -32,7 +31,6 @@ pub fn proses(f: impl AsRef<OsStr>) -> Command {
     }
     c
 }
-/// Di Mac: tanda tangannya sah menurut Apple dan milik Spotify (nomor tim 2FNC3A47ZF).
 #[cfg(target_os = "macos")]
 pub fn asli(f: &Path) -> bool {
     Command::new("/usr/bin/codesign")
@@ -51,7 +49,6 @@ pub fn asli(f: &Path) -> bool {
     let mut b = [0u8; 4];
     std::fs::File::open(f).and_then(|mut f| f.read_exact(&mut b)).is_ok() && &b == b"\x7fELF"
 }
-/// Mac tidak punya cara bawaan untuk itu, jadi ada penjaga kecil yang tidur sampai pipa dari Halofy putus, lalu mematikan Soloist.
 pub fn ikat(p: &Child) {
     static PENJAGA: Mutex<Option<Child>> = Mutex::new(None);
     if cfg!(target_os = "linux") {

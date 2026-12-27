@@ -36,7 +36,7 @@ function cmd(c,s){st.log.push("ws "+c.command+(c.uri?" "+c.uri:"")+("enabled"in 
  if(c.command=="get_state")return bls(snap());
  if(c.command=="get_queue"){const a=S.ant.map(i=>[i,"queue"]).concat(S.l.slice(S.i+1).map(i=>[i,"context"])).slice(0,c.limit||999);return bls({type:"queue_changed",previous:[],upcoming:a.map(([i,k],n)=>({uid:"x"+n,source:k,item:n<6?etr(i):{uri:"spotify:track:"+id("Tr",i),entity_type:"track",decorations:{}}}))})}
  bls({type:"command_result",command:c.command});
- if(c.command=="play"){if(!u){tandai(pos());S.main=true;S.at=Date.now();S.aktif=true;semua()}else if(u.includes(":track:"))mulai([nu(u),50,51,52],0,null);else if(u.includes(":playlist:"))mulai([...st.pl[u.split(":")[2]].l],0,u);else mulai([3,26,49],0,u)}
+ if(c.command=="play"){if(!u){tandai(pos());S.main=true;S.at=Date.now();S.aktif=true;semua()}else if(u.includes(":track:"))mulai([nu(u),50,51,52],0,null);else if(u.includes(":playlist:")){const p=st.pl[u.split(":")[2]];if(p&&p.l.length)mulai([...p.l],0,u)}else mulai([3,26,49],0,u)}
  if(c.command=="pause"){tandai(pos());S.main=false;semua()}
  if(c.command=="skip_next")lanjut();if(c.command=="skip_prev"){S.i=Math.max(0,S.i-1);tandai(0);semua()}
  if(c.command=="seek"){tandai(c.position_ms);siar({type:"position_sync",position:ps()})}
@@ -65,6 +65,7 @@ http.createServer((r,o)=>{let b=[];r.on("data",x=>b.push(x));r.on("end",async()=
  if(st.gagal&&r.method!="GET"){st.gagal=0;return e(403,"Sengaja gagal")}
  if(st.batas>0){st.batas--;return j({error:{status:429,message:"Too many requests"}},429,{"Retry-After":"1"})}
  const a=p.replace("/v1/","").split("/"),J=raw&&r.headers["content-type"]=="application/json"?JSON.parse(raw):{};
+if(p=="/v1/episodes")return j({episodes:q.get("ids").split(",").map(x=>{const i=+x.slice(2).replace(/x+$/,"");return{uri:"spotify:episode:"+x,id:x,name:"Episode "+(30-i),type:"episode",duration_ms:9e5+i*6e4,release_date:tgl(i*7),images:im(i),show:{uri:"spotify:show:"+id("Sh",1),name:"Liner Notes"}}})});
  if(p=="/v1/me")return j({id:"saya",display_name:"You",product:"premium",images:im(3)});
  if(a[0]=="search"){const k=q.get("type").split(","),n=+q.get("limit"),m=+q.get("offset"),r_={};if(n>10)return e(400,"Invalid limit");const F={track:lagu,artist:artis,album,playlist:i=>i%3==1?null:pl(id("Pl",i%3+1)),show:i=>({uri:"spotify:show:"+id("Sh",i),name:"Show "+i,publisher:"Pub",type:"show",images:im(i),description:"d"}),episode:i=>({uri:"spotify:episode:"+id("Ep",i),name:"Episode "+i,type:"episode",duration_ms:9e5,images:im(i)})};k.forEach(t=>r_[t+"s"]={total:99,items:[...Array(n).keys()].map(i=>F[t](i+m+20))});return j(r_)}
  if(a[0]=="me"&&a[1]=="playlists"){if(r.method=="POST"){const k=id("Pl",9+Object.keys(st.pl).length);if("description"in J&&!J.description)return e(400,"empty description");st.pl[k]={name:J.name,description:J.description||"",public:J.public,owner:"saya",l:[]};return j(pl(k),201)}return j(hal(Object.keys(st.pl),q,pl))}
@@ -76,7 +77,7 @@ http.createServer((r,o)=>{let b=[];r.on("data",x=>b.push(x));r.on("end",async()=
  if(p=="/v1/me/top/tracks")return j({items:[...Array(50).keys()].map(lagu)});if(p=="/v1/me/top/artists")return j({items:[...Array(9).keys()].map(artis)});
  if(p=="/v1/me/player/recently-played")return j({items:[7,12,18,23].map(i=>({track:lagu(i)}))});
  if(p=="/v1/me/player/devices")return j({devices:[...(S.masuk?[{id:"alat123",name:"Halofy",type:"Speaker",is_active:S.aktif,volume_percent:S.vol}]:[]),{id:"hp1",name:"HP uji",type:"Smartphone",is_active:!S.aktif,volume_percent:50}]});
- if(p=="/v1/me/player/play"){if(q.get("device_id")!="alat123")return e(404,"Device not found","NO_ACTIVE_DEVICE");if(J.context_uri){const k=J.context_uri.split(":");const l=k[1]=="playlist"?[...st.pl[k[2]].l]:[3,26,49];const i=l.findIndex(x=>lagu(x).uri==J.offset.uri);mulai(l,Math.max(0,i),J.context_uri)}else mulai(J.uris.map(nu),0,null);o.writeHead(204);return o.end()}
+ if(p=="/v1/me/player/play"){if(q.get("device_id")!="alat123")return e(404,"Device not found","NO_ACTIVE_DEVICE");if(J.context_uri){const k=J.context_uri.split(":");if(k[1]=="playlist"&&!st.pl[k[2]])return e(404,"Resource not found");const l=k[1]=="playlist"?[...st.pl[k[2]].l]:[3,26,49];const i=l.findIndex(x=>lagu(x).uri==J.offset.uri);mulai(l,Math.max(0,i),J.context_uri)}else mulai(J.uris.map(nu),J.offset?.position||0,null);o.writeHead(204);return o.end()}
  if(p=="/v1/me/player"){S.aktif=J.device_ids[0]=="alat123";siar({type:"device_changed",is_active:S.aktif});o.writeHead(204);return o.end()}
  if(a[0]=="playlists"){const P=st.pl[a[1]];if(!P)return e(404,"Resource not found");if(!a[2]){if(r.method=="GET")return j(pl(a[1]));if("description"in J&&!J.description)return e(400,"empty description");Object.assign(P,J);return j()}
   if(a[2]=="images"){st.log.push("gambar "+r.headers["content-type"]+" "+raw.length+" "+raw.slice(0,4));P.sampul=1;return j(undefined,202)}
@@ -86,6 +87,7 @@ http.createServer((r,o)=>{let b=[];r.on("data",x=>b.push(x));r.on("end",async()=
   if(r.method=="DELETE"){const h=J.items.map(x=>nu(x.uri));P.l=P.l.filter(x=>!h.includes(x));return j({snapshot_id:"s"})}
   if(r.method=="PUT"){const[x]=P.l.splice(J.range_start,1);P.l.splice(J.insert_before-(J.insert_before>J.range_start?1:0),0,x);return j({snapshot_id:"s"})}}
  if(a[0]=="albums"&&a[1]){const l=[3,26,49,72];if(a[2])return j(hal(l,q,lagu));return j({...album(nu("::"+a[1])),tracks:{total:4,items:l.map(i=>{const t=lagu(i);delete t.album;return t})}})}
+ if(a[0]=="shows"&&a[2])return j(hal([...Array(30).keys()],q,i=>({uri:"spotify:episode:"+id("Ep",i),id:id("Ep",i),name:"Episode "+(30-i)+": Notes on Quiet Records",type:"episode",duration_ms:9e5+i*6e4,release_date:tgl(i*7),description:"A talk about records.",images:im(i),resume_point:{fully_played:i==2,resume_position_ms:i==1?3e5:0}})));
  if(q.get("ids")){const F={tracks:lagu,albums:album,artists:artis}[a[0]];if(F)return j({[a[0]]:q.get("ids").split(",").map(x=>F(nu("::"+x)))})}
  e(404,"tidak ada "+p)})}).listen(8990,"127.0.0.1",()=>console.log("siap"));
 

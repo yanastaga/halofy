@@ -27,11 +27,9 @@ use winit::keyboard::ModifiersState;
 use winit::window::{CursorIcon, Fullscreen, ResizeDirection, Window, WindowId};
 
 pub const NAMA: &str = "Halofy";
-/// Mac memakai tiga tombol bulatnya sendiri di kiri atas.
 const MAC: bool = cfg!(target_os = "macos");
 const WINDOWS: bool = cfg!(windows);
 pub static DI_TRAY: AtomicBool = AtomicBool::new(false);
-/// Tautan yang diminta waktu Halofy belum terbuka.
 pub static AWAL: OnceLock<String> = OnceLock::new();
 static KABEL: OnceLock<EventLoopProxy<Pesan>> = OnceLock::new();
 static MENUNGGU: AtomicBool = AtomicBool::new(false);
@@ -43,7 +41,6 @@ static KECIL: AtomicBool = AtomicBool::new(false);
 pub enum Pesan {
     Tampil,
     Bangun,
-    /// Jendelanya sedang ditarik; Windows menahan putaran biasa.
     #[cfg(windows)]
     Detak,
     #[cfg(windows)]
@@ -52,7 +49,6 @@ pub enum Pesan {
     Penuh(bool),
     Tombol(&'static str),
     Baki(bool),
-    /// Pilihan di menu tray; nomornya di `luar::MENU`.
     Menu(u8),
     Perintah(String, Sender<(u8, String)>),
     #[cfg(feature = "uji")]
@@ -63,7 +59,6 @@ pub fn kirim(p: Pesan) {
         let _ = k.send_event(p);
     }
 }
-/// Jendela utama sedang dipakai (ada di depan dan tidak dikecilkan).
 pub fn di_depan() -> bool {
     DEPAN.load(Ordering::Relaxed) && !KECIL.load(Ordering::Relaxed)
 }
@@ -76,10 +71,8 @@ pub fn baki(y: bool) {
 pub fn tampilkan() {
     kirim(Pesan::Tampil)
 }
-/// Garis tepinya digambar sendiri, jadi tidak ada yang perlu diberi tahu.
 #[cfg(unix)]
 pub fn warna(_: u32) {}
-/// Ada hasil tugas atau gambar baru: bangunkan jendelanya.
 pub fn bangunkan() {
     if !MENUNGGU.swap(true, Ordering::AcqRel) {
         kirim(Pesan::Bangun)
@@ -108,7 +101,6 @@ pub fn pesan(t: &str) {
 pub fn sendirian(diam: bool) -> bool {
     luar::sendirian(diam)
 }
-/// Pencarian lewat aplikasi Spotify cuma ada di Windows.
 #[cfg(unix)]
 pub fn spotify() -> Option<u32> {
     None
@@ -124,7 +116,6 @@ pub fn pilih_gambar() -> Option<PathBuf> {
     luar::pilih_gambar()
 }
 
-// ---------- papan klip ----------
 /// Versi uji punya papan klip sendiri, supaya punya pengguna tidak tertimpa.
 #[cfg(all(feature = "uji", unix))]
 static PAPAN: Mutex<String> = Mutex::new(String::new());
@@ -155,7 +146,6 @@ pub fn salin(t: &str) -> bool {
 pub fn tempel() -> String {
     papan(|p| p.get_text()).unwrap_or_default()
 }
-/// Tombol di garis judul.
 pub fn tombol(t: &str) {
     kirim(Pesan::Tombol(match t {
         "kecil" => "kecil",
@@ -165,7 +155,6 @@ pub fn tombol(t: &str) {
     }))
 }
 
-// ---------- jendela ----------
 fn letak() -> PathBuf {
     sistem().join("letak.txt")
 }
@@ -176,29 +165,23 @@ struct Jendela {
     win: Option<Rc<Window>>,
     pulau: Pulau,
     pulau_lagi: Instant,
-    /// Kapan gambar berikutnya dibuat.
     berikut: Option<Instant>,
-    /// Gambar berikutnya cukup kotak lirik di panel kanan.
     sebagian: bool,
     tombol: ModifiersState,
     kursor: (f32, f32),
     rupa: usize,
     klik: Option<(Instant, (f32, f32))>,
     tersembunyi: bool,
-    /// Dibesarkan begitu dimunculkan dari tray.
     besarkan: bool,
     tertutup: bool,
     mengetik: bool,
-    /// Letak dan ukuran jendela waktu tidak dibesarkan.
     biasa: Option<(PhysicalPosition<i32>, PhysicalSize<u32>)>,
 }
 impl Jendela {
-    /// Kerjakan sesuatu dengan aplikasinya; yang gagal di tengah jalan tidak menutup program.
     fn dengan<T>(&mut self, f: impl FnOnce(&mut App) -> T) -> Option<T> {
         let a = self.app.as_mut()?;
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(a))).ok()
     }
-    /// Sama, lalu segera digambar ulang.
     fn masukan<T>(&mut self, f: impl FnOnce(&mut App) -> T) -> Option<T> {
         let r = self.dengan(f);
         self.segera();
@@ -229,7 +212,6 @@ impl Jendela {
         #[cfg(windows)]
         {
             use winit::platform::windows::{CornerPreference, WindowAttributesExtWindows};
-            // Bayangan, sudut bulat, dan gerakan mengecilnya tetap dari Windows.
             a = a.with_class_name(NAMA_KELAS).with_undecorated_shadow(true).with_corner_preference(CornerPreference::Round).with_skip_taskbar(cfg!(feature = "uji"))
         }
         let mut besar = true;
@@ -240,7 +222,6 @@ impl Jendela {
             _ => None,
         };
         if let Some((x, y, w, t, b)) = l {
-            // Layarnya bisa saja sudah dicabut.
             let di = el.available_monitors().any(|m| {
                 let (p, u) = (m.position(), m.size());
                 x < p.x + u.width as i32 - 60 && x + w > p.x + 60 && y >= p.y - 10 && y < p.y + u.height as i32 - 60
@@ -251,7 +232,6 @@ impl Jendela {
             }
         }
         if cfg!(feature = "uji") {
-            // Jendela uji di laptop ditaruh di luar layar supaya tidak mengganggu.
             besar = false;
             a = a.with_active(false).with_inner_size(PhysicalSize::new(1360, 860));
             if WINDOWS && std::env::var_os("HALO_UJI_TAMPAK").is_none() {
@@ -275,7 +255,6 @@ impl Jendela {
         let kanvas = Kanvas::baru(g, Box::new(layar), self.rak.clone(), u.width, u.height, k)?;
         self.app = Some(App::baru(self.p.clone(), kanvas, u.width as f32 / k, u.height as f32 / k));
         self.win = Some(win.clone());
-        // Pertama kali dibuka: langsung ke penyiapan, karena tanpa akun tidak ada yang bisa ditampilkan.
         if crate::soloist::nyala() && !crate::masuk::ada() {
             self.dengan(|a| a.siap_buka());
         }
@@ -341,7 +320,6 @@ impl Jendela {
                     return (false, 500);
                 }
             };
-            // Irama yang sama dengan versi Windows: beranda cukup 12 gambar per detik, lirik lebih halus, yang tidak dilihat lebih jarang lagi.
             let cuplik = a.mengisi || a.gerak_cuplik || !a.judul_jalan.is_empty();
             let nada = a.nada_bar() && depan;
             crate::suara::aktif_bar(nada);
@@ -354,10 +332,8 @@ impl Jendela {
         crate::data::irama(sebagian, mulai.elapsed());
         let (s, n) = r.unwrap_or((false, 500));
         self.sebagian = s;
-        // Tidak ada gunanya menggambar lebih sering daripada layarnya, dan 60 kali per detik sudah halus.
         self.berikut = Some(mulai + Duration::from_millis(n).max(Duration::from_micros(16_600)))
     }
-    /// Satu langkah putaran utama. Hasilnya kapan harus bangun lagi.
     fn langkah(&mut self, el: &ActiveEventLoop) -> Instant {
         MENUNGGU.store(false, Ordering::Release);
         if self.dengan(|a| a.urus()).unwrap_or(false) && self.berikut.is_some() {
@@ -379,7 +355,7 @@ impl Jendela {
         self.rapikan_kursor();
         #[cfg(target_os = "macos")]
         if self.tersembunyi && crate::mac::aktif() {
-            self.munculkan() // ikonnya di Dock diklik
+            self.munculkan()
         }
         if self.pulau_lagi <= Instant::now() {
             let n = self.pulau.putar(el, &self.rak);
@@ -423,7 +399,6 @@ impl Jendela {
     }
     fn tulisan_letak(&self) -> Option<String> {
         let ((p, u), w) = (self.biasa?, self.win.as_ref()?);
-        // Angka terakhir menandai susunan ini; dulu yang disimpan tepi kanan dan bawahnya.
         Some(format!("{} {} {} {} {} 2", p.x, p.y, u.width, u.height, (self.besarkan || w.is_maximized()) as u8))
     }
     fn perintah(&mut self, el: &ActiveEventLoop, t: &str) {
@@ -436,8 +411,6 @@ impl Jendela {
         }
     }
 
-    // ---------- tetikus ----------
-    /// Tepi jendela yang bisa ditarik untuk mengubah ukurannya. Di Mac sudah diurus sistemnya.
     fn tepi(&self) -> Option<ResizeDirection> {
         use ResizeDirection::*;
         let a = self.app.as_ref()?;
@@ -446,7 +419,6 @@ impl Jendela {
         }
         let (x, y) = self.kursor;
         let (l, r, t, b) = (x < 5.0, x > a.w - 5.0, y < 5.0, y > a.t - 5.0);
-        // Sudutnya dibuat lebih besar supaya gampang dipegang.
         let (l2, r2, t2, b2) = (x < 14.0, x > a.w - 14.0, y < 14.0, y > a.t - 14.0);
         Some(match () {
             _ if (l || t) && l2 && t2 => NorthWest,
@@ -489,7 +461,6 @@ impl Jendela {
         if !dobel {
             self.klik = Some((Instant::now(), (x, y)))
         }
-        // Bagian atas yang kosong dipakai untuk memindahkan jendela.
         let kosong = self.dengan(|a| !a.penuh && y < if a.rumah { 60.0 } else { 40.0 } && a.opsi.is_none() && a.dialog.is_none() && a.tarik.is_none() && !a.kena.iter().any(|e| e.q.isi(x, y))).unwrap_or(false);
         if kosong {
             if dobel {
@@ -505,7 +476,6 @@ impl Jendela {
             a.tekan_kiri(x, y, dobel)
         });
     }
-    /// Di Mac pintasannya memakai Command.
     fn ctrl(&self) -> bool {
         if MAC { self.tombol.super_key() } else { self.tombol.control_key() }
     }
@@ -526,7 +496,6 @@ impl Jendela {
                 self.masukan(|a| t.encode_utf16().for_each(|c| a.huruf(c)));
             }
         }
-        // Bantuan mengetik huruf Jepang, Korea, dan Han cuma dinyalakan selama ada kotak isian yang dipakai.
         let m = self.dengan(|a| a.isian_mut().is_some()).unwrap_or(false);
         self.atur_ime(m)
     }
@@ -540,7 +509,6 @@ impl Jendela {
     #[cfg(feature = "uji")]
     fn uji(&mut self, el: &ActiveEventLoop, t: &str) {
         let b: Vec<&str> = t.split_whitespace().collect();
-        // Letak dalam piksel, sama dengan alat uji di Windows.
         let k = if ["ukuran", "penuh"].contains(&b[0]) { 1.0 } else { self.app.as_ref().map_or(1.0, |a| a.k.k) };
         let n = |i: usize| b.get(i).and_then(|x| x.parse::<f32>().ok()).unwrap_or(0.0) / if i < 3 { k } else { 1.0 };
         match b[0] {
@@ -582,7 +550,6 @@ impl Jendela {
                 self.segera()
             }
             "penuh" => minta_penuh(n(1) > 0.0),
-            // Tampilan layar penuh tanpa benar-benar memenuhi layar.
             "anggap-penuh" => drop(self.dengan(|a| a.penuh = n(1) > 0.0)),
             "belakang" => DEPAN.store(false, Ordering::Relaxed),
             "mekar" => self.pulau.mekarkan(b.get(1) != Some(&"0")),
@@ -686,7 +653,6 @@ impl ApplicationHandler<Pesan> for Jendela {
                 }
             }
             WindowEvent::ModifiersChanged(m) => self.tombol = m.state(),
-            // Waktu diuji, kursor komputer yang asli memang ada di tempat lain.
             WindowEvent::CursorMoved { .. } | WindowEvent::CursorLeft { .. } if cfg!(feature = "uji") => {}
             WindowEvent::CursorMoved { position: p, .. } => self.gerak(p.x as f32 / k, p.y as f32 / k),
             WindowEvent::CursorLeft { .. } => drop(self.masukan(|a| {
@@ -739,20 +705,17 @@ impl ApplicationHandler<Pesan> for Jendela {
     }
 }
 
-/// Buka jendela utama dan jalan terus sampai ditutup.
 pub fn jalankan(p: Arc<Pusat>) -> Result<(), String> {
     let el = EventLoop::<Pesan>::with_user_event().build().map_err(|e| e.to_string())?;
     let _ = KABEL.set(el.create_proxy());
     #[cfg(feature = "uji")]
     if let Some(f) = std::env::var_os("HALO_UJI_LANGKAH") {
-        // Satu langkah per baris: "tunggu 500", "klik 100 200", "ketik halo", "tombol enter", "foto a.png", "tutup".
         let t = std::fs::read_to_string(f).unwrap_or_default();
         std::thread::spawn(move || {
             for b in t.lines().map(str::trim).filter(|b| !b.is_empty() && !b.starts_with('#')) {
                 match b.strip_prefix("tunggu ").and_then(|n| n.parse().ok()) {
                     Some(n) => std::thread::sleep(Duration::from_millis(n)),
                     None => {
-                        // Fotonya ditunggu sampai jadi, karena mesin tanpa kartu grafis bisa butuh beberapa detik untuk satu gambar.
                         let foto = b.strip_prefix("foto ").map(std::path::Path::new);
                         if let Some(f) = foto {
                             let _ = std::fs::remove_file(f);
@@ -794,7 +757,6 @@ pub fn jalankan(p: Arc<Pusat>) -> Result<(), String> {
     r
 }
 impl Jendela {
-    /// Yang memakai kartu grafis dibuang sebelum sambungannya ditutup.
     fn exiting_bersih(&mut self) {
         self.pulau.tutup();
         self.app = None;

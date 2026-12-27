@@ -50,7 +50,6 @@ pub fn buat(el: &ActiveEventLoop, attr: WindowAttributes, bening: bool) -> Resul
     let n = |v: u32| NonZeroU32::new(v.max(1)).unwrap_or(NonZeroU32::MIN);
     let muka = unsafe { d.create_window_surface(&cfg, &SurfaceAttributesBuilder::<WindowSurface>::new().build(h, n(u.width), n(u.height))) }.map_err(|e| cetak(&e))?;
     let ctx = ctx.make_current(&muka).map_err(|e| cetak(&e))?;
-    // Waktunya diatur sendiri, jadi tidak perlu menunggu layar.
     let _ = muka.set_swap_interval(&ctx, SwapInterval::DontWait);
     let gl = unsafe { OpenGl::new_from_function_cstr(|s| d.get_proc_address(s)) }.map_err(|e| format!("OpenGL: {e:?}"))?;
     Ok((win.clone(), LayarGl { ctx, muka, _win: win }, gl))

@@ -1,5 +1,4 @@
 // Tombol play, next, dan previous di keyboard atau headset, juga kotak lagu di layar kunci Windows.
-// Aplikasi Spotify mengurusnya sendiri; Soloist tidak, jadi waktu memakai Soloist Halofy yang mendaftar.
 use crate::data::{catat, kunci, Data};
 use crate::pusat::Pusat;
 use crate::{jendela, soloist};
@@ -49,7 +48,6 @@ fn tampil(s: &Kendali, d: &Data) -> Result<()> {
     }
     u.Update()
 }
-/// Dipanggil dari utas jendela tiap ada kabar lagu.
 pub fn kabari(p: &Arc<Pusat>, d: &Data) {
     if cfg!(feature = "uji") && std::env::var_os("HALO_UJI_MEDIA").is_none() {
         return;
@@ -63,7 +61,6 @@ pub fn kabari(p: &Arc<Pusat>, d: &Data) {
             return;
         }
         if d.title.is_empty() {
-            // Tidak ada lagu lagi: kotak lagunya di layar kunci ikut hilang.
             if let Some((s, lagu, main)) = k.as_mut().filter(|k| !k.1.is_empty()) {
                 let _ = s.SetIsEnabled(false);
                 (*lagu, *main) = (String::new(), None)

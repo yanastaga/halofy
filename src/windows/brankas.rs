@@ -13,7 +13,6 @@ pub fn sha256(b: &[u8]) -> [u8; 32] {
     let _ = unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, b, &mut o) };
     o
 }
-/// Dikunci dengan akun Windows ini, jadi berkasnya tidak berguna kalau disalin ke laptop lain.
 pub fn kunci_akun(b: &[u8], tutup: bool) -> Option<Vec<u8>> {
     unsafe {
         let i = CRYPT_INTEGER_BLOB { cbData: b.len() as u32, pbData: b.as_ptr() as *mut u8 };

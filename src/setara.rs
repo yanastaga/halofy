@@ -10,7 +10,6 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Instant;
 
-/// Gulir otomatis dengan klik roda mouse: titik awalnya dan daftar yang digerakkan.
 pub struct Luncur {
     x: f32,
     y: f32,
@@ -32,27 +31,20 @@ pub struct Setara {
     pub otomatis: usize,
     pub luncur: Option<Luncur>,
     pub besar: Option<Besar>,
-    /// Kotak cari di halaman Settings.
     pub cari: Isian,
-    /// Baris lagu yang sedang ditunjuk lewat keyboard (mulai dari 0), dan apakah garisnya ditampilkan.
     pub baris: Option<usize>,
     pub garis: bool,
-    /// Letak daftar lagu di halaman: awalnya, tinggi tiap baris, dan tinggi layarnya.
     pub tabel: (f32, f32, f32),
-    /// Lagu yang ditunjuk begitu albumnya terbuka.
     pub tuju: Option<String>,
     pub lompat: usize,
-    /// Baris di kolom kiri, untuk klik dua kali.
     pub sisi: Vec<(u64, Isi)>,
     pub rilis: Vec<Isi>,
     pub episode: Vec<Isi>,
     pub utama: [f32; 3],
 }
-/// Setelan yang perlu diketahui sebelum jendelanya ada.
 pub fn tersimpan(k: &str) -> bool {
     std::fs::read_to_string(sistem().join("setelan.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).is_some_and(|v| v[k] == true)
 }
-/// Tautan Spotify (open.spotify.com atau spotify:...) jadi alamat lagu, album, dan seterusnya.
 pub fn tautan(t: &str) -> Option<String> {
     let t = t.trim();
     let l: Vec<&str> = if let Some(s) = t.strip_prefix("spotify:") {
@@ -68,7 +60,6 @@ pub fn tautan(t: &str) -> Option<String> {
 pub fn alamat_web(u: &str) -> String {
     format!("https://open.spotify.com/{}", u.split(':').skip(1).collect::<Vec<_>>().join("/"))
 }
-/// Keterangan playlist dipecah: tulisan biasa, dan tulisan yang bisa diklik beserta tujuannya. Kosong kalau tidak ada tautannya.
 pub fn potongan(t: &str) -> Vec<(String, Option<String>)> {
     static R: std::sync::OnceLock<Option<regex::Regex>> = std::sync::OnceLock::new();
     let Some(r) = R.get_or_init(|| regex::Regex::new(r#"(?is)<a\s[^>]*?href\s*=\s*["']?([^"'>\s]+)["']?[^>]*>(.*?)</a>"#).ok()) else { return vec![] };
@@ -118,12 +109,9 @@ pub const BANTUAN: &str = "Halofy is controlled with:
   play-uri <link>, play-search [--kind artist|album|playlist] <words>
   now-playing [--raw], show, or a Spotify link to open it";
 impl App {
-    // ---------- setelan ----------
     pub fn ya(&self, k: &str) -> bool {
-        // Yang satu ini menyala sejak awal: tanpa itu lagunya berhenti begitu layar mati.
         self.setelan[k].as_bool().unwrap_or(k == "terjaga")
     }
-    /// Baca lagi setelan yang memengaruhi tampilan, termasuk yang mengikuti Windows.
     pub fn terapkan(&mut self) {
         let lama = self.st.terang;
         self.st.terang = match self.setelan["tema"].as_u64() {
@@ -159,7 +147,6 @@ impl App {
         self.st.cari = Isian::default();
         self.pindah(Halaman { k: K::Setelan, judul: "Settings".into(), ..Default::default() });
     }
-    /// Baris-baris beranda yang bisa disembunyikan.
     fn rak(&self) -> Vec<&'static str> {
         let mut l = vec!["Jump back in", "New releases from your artists", "New podcast episodes"];
         if soloist::nyala() {
@@ -195,7 +182,9 @@ impl App {
             setel("Keep the computer awake while music plays", "The screen can still turn off.", geser("terjaga")),
             setel("Volume per app and output device", "Opens the sound settings of your computer.", tombol("Open", |_| luar::setelan_suara())),
         ];
-        if !soloist::nyala() {
+        if soloist::nyala() {
+            main.insert(1, setel("Normalize volume", "Evens out loud and quiet songs. Changes apply the next time you open Halofy.", satu("rata", &soloist::RATA)))
+        } else {
             let y = crate::hemat::nyala();
             main.push(setel("Hide Spotify in the background", "Spotify leaves the taskbar while it's minimized.", Kendali::Geser(y, Rc::new(|a: &mut App, y| {
                 a.atur_setelan("hemat", y);
@@ -215,7 +204,7 @@ impl App {
             setel("Keep running in the tray", "Closing the window hides Halofy instead of quitting. Quit with Ctrl + Q.", Kendali::Geser(self.ya("baki"), Rc::new(|a: &mut App, y| {
                 a.atur_baki(y);
                 if !y && a.st.otomatis == 2 && luar::atur_otomatis(1) {
-                    a.st.otomatis = 1 // tanpa ikon di tray, jendelanya harus terlihat
+                    a.st.otomatis = 1
                 }
             }))),
         ];
@@ -258,7 +247,6 @@ impl App {
             ada = true;
             self.k.tulis(judul, gaya(17.0, 800), x, y, w, putih(0.9));
             y += 32.0;
-            // Jendela sempit: deretan pilihannya turun ke bawah tulisannya.
             let turun = |s: &Setel| w < 640.0 && matches!(s.c, Kendali::Pilihan(..));
             let tb = |s: &Setel| if s.k.is_empty() { 50.0 } else if turun(s) { 108.0 } else { 66.0 };
             let b = kotak(x, y, w, l.iter().map(tb).sum::<f32>());
@@ -289,7 +277,6 @@ impl App {
         }
         y
     }
-    /// Tombolnya di sebelah kanan baris. Mengembalikan tepi kirinya.
     fn kendali(&mut self, s: &Setel, r: Kotak) -> f32 {
         let (kanan, cy) = (r.kanan() - 18.0, r.y + r.h / 2.0);
         match &s.c {
@@ -329,7 +316,6 @@ impl App {
             Kendali::Kosong => kanan,
         }
     }
-    /// Tombol geser nyala atau mati.
     pub fn sakelar(&mut self, x: f32, y: f32, on: bool, s: f32, i: u64) {
         let z = self.gerakkan(id(("sakelar", i)), on as u8 as f32, 18.0);
         let g = kotak(x, y, 42.0, 24.0);
@@ -337,7 +323,6 @@ impl App {
         self.k.bulat(kotak(g.x + 3.0 + 18.0 * z, g.y + 3.0, 18.0, 18.0), 9.0, if on { gelap() } else { asli(1.0) })
     }
 
-    // ---------- suara di bar bawah ----------
     pub fn nada_bar(&self) -> bool {
         self.st.nada > 0 && self.main && self.rumah && self.d.iklan == 0 && self.atas_kosong()
     }
@@ -347,13 +332,12 @@ impl App {
         }
         let d = kotak(q.x + 20.0, q.y + 6.0, q.w - 40.0, q.h - 12.0);
         if self.st.nada == 1 {
-            // Bas di tengah, nada tinggi ke tepi, kiri dan kanan sama.
             let (p, n) = (suara::pita(), suara::PITA as f32);
             let l = d.w / 2.0 / n;
             for (i, v) in p.iter().enumerate() {
                 let h = d.h * v;
                 if h < 1.5 {
-                    continue; // sunyi
+                    continue;
                 }
                 for x in [d.x + d.w / 2.0 + i as f32 * l, d.x + d.w / 2.0 - (i + 1) as f32 * l] {
                     self.k.bulat(kotak(x + l * 0.2, q.bawah() - 5.0 - h, l * 0.6, h), l * 0.3, putih(0.085))
@@ -365,7 +349,6 @@ impl App {
                 let z = i as f32 / (g.len() - 1) as f32;
                 (d.x + d.w * z, d.y + d.h / 2.0 + g[i] * d.h * 0.46 * (z * std::f32::consts::PI).sin().sqrt())
             };
-            // Tiap dua titik diisi lengkung halus supaya tidak patah-patah.
             let t: Vec<_> = (0..g.len()).map(titik).collect();
             let l: Vec<_> = (0..(t.len() - 1) * 4 + 1)
                 .map(|j| {
@@ -378,7 +361,6 @@ impl App {
         }
     }
 
-    // ---------- gulir otomatis ----------
     pub fn tekan_tengah(&mut self, x: f32, y: f32) {
         self.kursor = (x, y);
         if self.st.luncur.take().is_some() || !self.rumah || self.d.putus || self.dialog.is_some() || self.opsi.is_some() || y < 60.0 || y > self.t - 96.0 {
@@ -389,13 +371,11 @@ impl App {
             self.st.luncur = Some(Luncur { x, y, ke, sejak: Instant::now(), jauh: false })
         }
     }
-    /// Klik lalu lepas: terus meluncur sampai diklik lagi. Ditahan sambil digeser: berhenti begitu dilepas.
     pub fn lepas_tengah(&mut self) {
         if self.st.luncur.as_ref().is_some_and(|l| l.jauh || l.sejak.elapsed().as_millis() > 400) {
             self.st.luncur = None
         }
     }
-    /// Daftar mana yang ada di bawah kursor: kolom kiri, tengah, atau panel kanan.
     pub fn daerah(&self, x: f32) -> u8 {
         if x < 10.0 + 72.0 + 190.0 * self.lebar_n {
             0
@@ -430,7 +410,6 @@ impl App {
         }
     }
 
-    // ---------- cover diperbesar ----------
     pub fn buka_besar(&mut self, g: &str) {
         if g.is_empty() {
             return;
@@ -461,14 +440,12 @@ impl App {
         self.k.gambar(&b, q, 22.0, a)
     }
 
-    // ---------- tautan: salin, tempel, buka ----------
     pub fn buka_tautan(&mut self, u: &str) {
         self.rumah = true;
         let x = Item { u: u.into(), ..Default::default() };
         if !x.putaran() {
             return self.buka(&Rc::new(x));
         }
-        // Lagu: buka albumnya, lalu tunjuk lagunya.
         let (u, u2) = (u.to_string(), u.to_string());
         self.kabari("Opening the link...");
         self.tanya(move || cari::info(&u), move |a, v| {
@@ -481,7 +458,6 @@ impl App {
             a.buka(&Rc::new(y))
         })
     }
-    /// Lagu yang dimaksud perintah keyboard: yang dipilih, atau baris yang ditunjuk.
     fn yang_ditunjuk(&mut self) -> Vec<Isi> {
         let l = self.pilihan_urut();
         if !l.is_empty() || !self.st.garis {
@@ -519,7 +495,6 @@ impl App {
             None => self.kabari("There's no Spotify link on your clipboard"),
         }
     }
-    /// Masukkan lagu ke playlist. Kalau ada yang sudah di sana, tanya dulu.
     pub fn masukkan(&mut self, l: Vec<Isi>, pl: &Isi) {
         if pl.suka {
             return self.suka_banyak(l, true);
@@ -544,18 +519,15 @@ impl App {
             self.buka_dialog("Some are already added", "", Bentuk::Ada(t, "Add new ones", Some(("Add all", Rc::new(semua)))), move |a, _| a.ubah_isi(baru.clone(), &p2, true))
         }
     }
-    /// Pilihan "Copy details" di menu lagu.
     pub fn menu_salin(&self, x: &Isi) -> Vec<Pilih> {
         let satu = |t: &str, s: String| pilihan(t, move |a| a.kabari(if jendela::salin(&s) { "Copied to clipboard" } else { "Couldn't copy that" }));
         vec![judul("Copy details"), satu("Title", x.n.clone()), satu("Artists", x.a.clone()), satu("Artist - Title", format!("{} - {}", x.a, x.n)), satu("Link", alamat_web(&x.u))]
     }
 
-    // ---------- daftar lagu lewat keyboard ----------
     pub fn ganti_hal(&mut self) {
         (self.st.baris, self.st.garis) = (None, false);
         self.st.luncur = None
     }
-    /// Panah atas dan bawah berpindah lagu kalau ada lagu yang sedang ditunjuk atau dipilih.
     pub fn pindah_baris(&mut self, d: i32, shift: bool) -> bool {
         if self.h().k != K::Isi {
             return false;
@@ -603,7 +575,6 @@ impl App {
         true
     }
 
-    // ---------- baris tambahan di beranda ----------
     pub fn muat_rak(&mut self) {
         let artis: Vec<String> = self.setelan["artis"]["l"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
         if !artis.is_empty() && self.rak_tampil("New releases from your artists") {
@@ -623,7 +594,6 @@ impl App {
             None => self.kabari("Songs you like will show up in Liked Songs"),
         }
     }
-    /// Buka artis atau album dari lagu yang sedang jalan.
     pub fn ke_kini(&mut self, album: bool) {
         if self.uri.is_empty() {
             return;
@@ -639,7 +609,6 @@ impl App {
         })
     }
 
-    // ---------- lompat cepat ----------
     pub fn buka_lompat(&mut self) {
         self.rumah = true;
         self.st.lompat = 0;
@@ -746,8 +715,6 @@ impl App {
         self.batas = penuh
     }
 
-    // ---------- perintah dari terminal ----------
-    /// Hasilnya tulisan jawabannya, dan perlu tidaknya jendela dimunculkan.
     pub fn perintah(&mut self, t: &str) -> Result<(String, bool), String> {
         let a: Vec<&str> = t.split('\n').map(str::trim).filter(|x| !x.is_empty() && *x != "--").collect();
         let c = *a.first().ok_or("Nothing to do.")?;
@@ -834,7 +801,7 @@ impl App {
                 if kata.is_empty() {
                     return Err("Tell me what to search for.".into());
                 }
-                self.tanya(move || cari::cari(&kata, j), move |a, v| {
+                self.tanya(move || cari::cari(&kata, j, 0), move |a, v| {
                     if let Some(x) = butir(&v[k]).first() {
                         a.putar(x, id("perintah"), false, None)
                     }

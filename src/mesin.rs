@@ -1,4 +1,4 @@
-// Mesin gambar Mac dan Linux: OpenGL lewat femtovg. Bentuk dan ukurannya mengikuti versi Direct2D (windows/kanvas.rs).
+// Mesin gambar OpenGL lewat femtovg, sama di semua sistem.
 use super::*;
 use femtovg::imgref::Img;
 use femtovg::renderer::OpenGl;
@@ -34,15 +34,12 @@ fn cat(c: Warna) -> Color {
     Color::rgbaf(c.r, c.g, c.b, c.a.clamp(0.0, 1.0))
 }
 
-/// Tempat gambarnya ditampilkan: jendela utama atau Dynamic Island.
 pub trait Layar {
-    /// Perintah OpenGL sesudah ini ditujukan ke layar ini.
     fn pakai(&self);
     fn ukuran(&self, w: u32, t: u32);
     fn tukar(&self);
 }
 
-/// Gambar di memori kartu grafis. Dihapus begitu tidak ada lagi yang memakainya.
 pub struct Gambar {
     id: ImageId,
     w: f32,
@@ -60,7 +57,6 @@ type Buang = Arc<Mutex<Vec<ImageId>>>;
 #[derive(Clone)]
 pub struct Kecil {
     b: Bitmap,
-    /// Ukuran menurut yang menggambar di atasnya.
     w: f32,
     h: f32,
 }
@@ -70,14 +66,11 @@ pub struct Gradasi {
     l: Vec<(f32, Color)>,
 }
 impl Gradasi {
-    /// z = perbesaran letaknya.
     fn cat(&self, z: f32) -> Paint {
         Paint::linear_gradient_stops(self.a.0 * z, self.a.1 * z, self.b.0 * z, self.b.1 * z, self.l.iter().copied())
     }
 }
 
-// ---------- huruf ----------
-/// Plus Jakarta Sans: 500, 700, 800.
 pub type Huruf = [FontId; 3];
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Aksara {
@@ -106,7 +99,6 @@ fn aksara(c: char) -> Option<Aksara> {
         _ => Umum,
     })
 }
-/// Berkas huruf bawaan sistem untuk satu jenis aksara: alamat dan nomornya di dalam berkas itu.
 #[cfg(target_os = "linux")]
 fn berkas_huruf(a: Aksara) -> Vec<(String, u32)> {
     let pola = match a {
@@ -159,7 +151,6 @@ fn berkas_huruf(a: Aksara) -> Vec<(String, u32)> {
     };
     vec![(format!("C:/Windows/Fonts/{f}"), 0), ("C:/Windows/Fonts/segoeui.ttf".into(), 0)]
 }
-/// Huruf yang dipakai bersama oleh jendela utama dan island, supaya berkasnya cukup dibuka sekali.
 #[derive(Clone, Default)]
 pub struct Rak {
     ctx: TextContext,
@@ -167,7 +158,6 @@ pub struct Rak {
     sistem: Rc<RefCell<HashMap<Aksara, Option<FontId>>>>,
 }
 impl Rak {
-    /// Berkasnya dipetakan, bukan disalin: yang masuk memori cuma bagian yang terpakai.
     fn sistem(&self, a: Aksara) -> Option<FontId> {
         *self.sistem.borrow_mut().entry(a).or_insert_with(|| {
             let r = berkas_huruf(a).into_iter().find_map(|(f, i)| {
@@ -180,7 +170,6 @@ impl Rak {
             r
         })
     }
-    /// Huruf untuk satu tulisan: yang utama dulu, lalu cadangan yang memang dibutuhkan isinya.
     fn untuk(&self, s: &str, tebal: u16) -> Vec<FontId> {
         let mut l = vec![];
         if let Some(h) = self.pakai.get() {
@@ -204,15 +193,12 @@ impl Rak {
     }
 }
 
-// ---------- teks ----------
 #[derive(PartialEq, Eq, Hash)]
 struct KunciTeks(String, u32, u16, u32, u8, Rata);
 struct Baris {
     s: String,
     x: f32,
-    /// Huruf pertamanya di teks utuh, dihitung dalam UTF-16.
     mulai: u32,
-    /// Tepi kiri tiap huruf, dan satu tepi kanan di ujungnya: (nomor UTF-16 dari awal baris, letak).
     tepi: Vec<(u32, f32)>,
 }
 pub struct Teks {
@@ -232,12 +218,10 @@ impl Teks {
     fn tb(&self) -> f32 {
         self.g.u * self.g.tinggi
     }
-    /// Letak kursor sebelum huruf ke-n (dihitung dalam UTF-16).
     pub fn letak(&self, n: u32) -> (f32, f32) {
         let i = self.baris.iter().rposition(|b| b.mulai <= n).unwrap_or(0);
         self.baris.get(i).map_or((0.0, 0.0), |b| (b.letak(n - b.mulai.min(n)), i as f32 * self.tb()))
     }
-    /// Kotak-kotak yang ditempati huruf a sampai b.
     pub fn daerah(&self, a: u32, b: u32) -> Vec<Kotak> {
         let mut l = vec![];
         for (i, r) in self.baris.iter().enumerate() {
@@ -249,7 +233,6 @@ impl Teks {
         }
         l
     }
-    /// Sela huruf yang paling dekat dengan titik ini.
     pub fn dekat(&self, x: f32, y: f32) -> Option<u32> {
         let b = self.baris.get(((y / self.tb()).max(0.0) as usize).min(self.baris.len().checked_sub(1)?))?;
         let d = |t: &(u32, f32)| (b.x + t.1 - x).abs();
@@ -261,20 +244,16 @@ pub struct Kanvas {
     c: RefCell<Canvas<OpenGl>>,
     layar: Box<dyn Layar>,
     pub rak: Rak,
-    /// Isi layar disimpan di sini, jadi boleh digambar ulang sebagian saja.
     isi: RefCell<Option<Bitmap>>,
     ukuran: Cell<(u32, u32)>,
     gerak: Cell<Option<Matriks>>,
-    /// Letak titik nol lapisan yang sedang dibuka.
     asal: Cell<(f32, f32)>,
     ikon: RefCell<HashMap<usize, Rc<Path>>>,
     topeng: RefCell<HashMap<Vec<u32>, Bitmap>>,
     teks: RefCell<HashMap<KunciTeks, Rc<Teks>>>,
     buang: Buang,
     ke: Cell<u32>,
-    /// Lengkung sudut jendela, untuk sistem yang tidak membulatkannya sendiri.
     pub sudut: Cell<f32>,
-    /// Kepekatan seluruh isinya, untuk island yang muncul dan hilang perlahan.
     pub pudar: Cell<f32>,
     pub k: f32,
 }
@@ -356,13 +335,11 @@ impl Kanvas {
             }
         }
         self.pindah(None);
-        // Teks yang sudah lama tidak tampil dibuang.
         if self.ke.get() % 240 == 0 {
             let n = self.ke.get();
             self.teks.borrow_mut().retain(|_, t| n.wrapping_sub(t.dipakai.get()) < 240)
         }
     }
-    /// Kosongkan seluruh isi layar jadi tembus pandang.
     pub fn kosongkan(&self) {
         let (w, t) = self.ukuran.get();
         self.c.borrow_mut().clear_rect(0, 0, w, t, Color::rgbaf(0.0, 0.0, 0.0, 0.0))
@@ -379,7 +356,6 @@ impl Kanvas {
                 let (q, r) = (kotak(0.0, 0.0, b.w, b.h), self.sudut.get() * self.k);
                 c.fill_path(&kotak_bulat(q, r), &Paint::image(b.id, 0.0, 0.0, b.w, b.h, 0.0, self.pudar.get()).with_anti_alias(r > 0.0));
                 if r > 0.0 {
-                    // Garis tepi tipis, supaya jendelanya tidak menyatu dengan yang di belakangnya.
                     let t = self.k.max(1.0);
                     c.stroke_path(&kotak_bulat(q.dalam(t / 2.0), r - t / 2.0), &Paint::color(Color::rgbaf(1.0, 1.0, 1.0, 0.14)).with_line_width(t))
                 }
@@ -391,20 +367,17 @@ impl Kanvas {
         self.layar.tukar();
         Ok(())
     }
-    /// Hanya untuk pengujian: simpan isi layar kalau ada berkas "potret" di folder program.
     #[cfg(feature = "uji")]
     fn potret(&self) {
         let f = crate::data::folder().join("potret");
         if !f.exists() || self.k <= 0.0 {
             return;
         }
-        // Isi berkasnya nama gambar yang diminta; kosong berarti mentahannya saja. Yang namanya memuat "pulau" jatah kanvas island.
         let n = std::fs::read_to_string(&f).unwrap_or_default();
         if n.contains("pulau") != (self.ukuran.get().1 < 400) {
             return;
         }
         if let Ok(m) = self.c.borrow_mut().screenshot() {
-            // Namanya berakhiran .film: tiap gambar ditambahkan ke satu berkas, didahului jamnya (ms), sampai permintaannya dihapus.
             if n.trim().ends_with(".film") {
                 let mut o = (crate::data::kini() as u64).to_le_bytes().to_vec();
                 o.extend(m.pixels().flat_map(|p| [p.r, p.g, p.b, p.a]));
@@ -450,7 +423,6 @@ impl Kanvas {
         self.pindah(self.gerak.get())
     }
 
-    // ---- bentuk
     pub fn bulat(&self, q: Kotak, r: f32, c: Warna) {
         if c.a > 0.002 && q.w > 0.0 && q.h > 0.0 {
             self.c.borrow_mut().fill_path(&kotak_bulat(q, r), &Paint::color(cat(c)))
@@ -468,7 +440,6 @@ impl Kanvas {
     pub fn garis(&self, a: (f32, f32), b: (f32, f32), c: Warna, tebal: f32) {
         self.garis_sambung(&[a, b], c, tebal)
     }
-    /// Garis patah-patah yang menyambung, tanpa bintik di sambungannya.
     pub fn garis_sambung(&self, l: &[(f32, f32)], c: Warna, tebal: f32) {
         let Some(awal) = l.first() else { return };
         let mut p = Path::new();
@@ -486,14 +457,12 @@ impl Kanvas {
             self.c.borrow_mut().fill_path(&kotak_bulat(q, r), &g.cat(1.0))
         }
     }
-    /// Garis tepi kaca: terang di sudut kiri atas, meredup di tengah, terang tipis lagi di kanan bawah.
     pub fn tepi(&self, q: Kotak, r: f32, kuat: f32) {
         if let Some(g) = self.gradasi((q.x, q.y), (q.x + q.w.min(q.h * 1.6), q.bawah()), &[(0.0, putih(0.42 * kuat)), (0.4, putih(0.13 * kuat)), (0.75, putih(0.09 * kuat)), (1.0, putih(0.2 * kuat))]) {
             self.tepian(q, r, g.cat(1.0), 1.0)
         }
     }
     pub fn bayang(&self, q: Kotak, r: f32, luas: f32, a: f32) {
-        // Dua bayangan yang memudar lurus, jumlahnya sama dengan cincin-cincin tipis di versi Direct2D.
         let a = if terang() { a * 0.36 } else { a } * 0.85;
         let (y, l) = (q.y + luas * 0.4, luas * 1.25);
         let mut c = self.c.borrow_mut();
@@ -504,7 +473,6 @@ impl Kanvas {
         }
     }
 
-    // ---- gambar
     pub fn jadikan(&self, m: &Mentah) -> Option<Bitmap> {
         let p: Vec<RGBA8> = m.b.chunks_exact(4).map(|p| RGBA8::new(p[2], p[1], p[0], p[3])).collect();
         self.layar.pakai();
@@ -512,19 +480,16 @@ impl Kanvas {
         let id = self.c.borrow_mut().create_image(Img::new(&p[..], m.w as usize, m.h as usize), f).ok()?;
         Some(Arc::new(Gambar { id, w: m.w as f32, h: m.h as f32, buang: self.buang.clone() }))
     }
-    /// Gambar memenuhi kotak (dipotong seperlunya) dengan sudut bulat.
     pub fn gambar(&self, b: &Bitmap, q: Kotak, r: f32, a: f32) {
         let z = (q.w / b.w).max(q.h / b.h);
         let (w, h) = (b.w * z, b.h * z);
         let p = Paint::image(b.id, q.x + (q.w - w) / 2.0, q.y + (q.h - h) / 2.0, w, h, 0.0, a);
         self.c.borrow_mut().fill_path(&kotak_bulat(q, r), &p)
     }
-    /// Gambar ke kanvas kecil yang kemudian dibesarkan; dipakai untuk latar yang memang buram.
     pub fn kecil(&self, w: f32, h: f32, bagi: f32) -> Option<Kecil> {
         let b = self.kosong((w / bagi).max(8.0) as u32, (h / bagi).max(8.0) as u32)?;
         Some(Kecil { b, w, h })
     }
-    /// Kerjakan `f` di gambar lain, lalu kembali ke layar.
     fn di(&self, b: &Bitmap, z: (f32, f32), f: impl FnOnce()) {
         let lama = self.gerak.get();
         let asal = self.asal.replace((0.0, 0.0));
@@ -545,7 +510,6 @@ impl Kanvas {
         self.gerak.set(lama);
         self.asal.set(asal)
     }
-    /// Isi kanvas kecil: `f` menerima fungsi untuk menempel gambar dengan letak dan kepekatannya.
     pub fn isi_kecil(&self, rt: &Kecil, dasar: Warna, f: impl FnOnce(&dyn Fn(Matriks, &Bitmap, Kotak, f32))) {
         self.di(&rt.b, (rt.b.w / rt.w, rt.b.h / rt.h), || {
             self.c.borrow_mut().clear_rect(0, 0, rt.b.w as u32, rt.b.h as u32, cat(dasar));
@@ -558,11 +522,9 @@ impl Kanvas {
             })
         })
     }
-    /// Gambar kanvas kecil dibesarkan sampai memenuhi kotaknya.
     pub fn tempel_kecil(&self, rt: &Kecil, q: Kotak) {
         self.c.borrow_mut().fill_path(&kotak_bulat(q, 0.0), &Paint::image(rt.b.id, q.x, q.y, q.w, q.h, 0.0, 1.0).with_anti_alias(false))
     }
-    /// Lapisan dengan sudut bulat dan, kalau perlu, memudar mengikuti gradasi.
     pub fn lapis(&self, q: Kotak, r: f32, pudar: Option<&Gradasi>, f: impl FnOnce()) {
         let m = self.topeng(q, r, pudar);
         let (x, y) = self.c.borrow().transform().transform_point(q.x, q.y);
@@ -571,12 +533,11 @@ impl Kanvas {
             Some(m) => LayerEffects::new().with_mask(m.id, MaskKind::Alpha, x, y, q.w * self.k, q.h * self.k),
             None => LayerEffects::new(),
         };
-        // Lapisan punya titik nol sendiri. Geserannya diingat, karena teks dan perpindahan menyetel ulang letaknya.
         let lama = self.asal.get();
         {
             let mut c = self.c.borrow_mut();
             let a = c.transform().0;
-            let _ = c.begin_layer(&e); // kalau tidak muat, isinya digambar biasa
+            let _ = c.begin_layer(&e);
             let b = c.transform().0;
             self.asal.set((lama.0 + b[4] - a[4], lama.1 + b[5] - a[5]))
         }
@@ -585,7 +546,6 @@ impl Kanvas {
         self.asal.set(lama);
         self.potong_usai()
     }
-    /// Pola kepekatan untuk `lapis`. Bentuknya jarang berubah, jadi disimpan.
     fn topeng(&self, q: Kotak, r: f32, g: Option<&Gradasi>) -> Option<Bitmap> {
         let (w, h) = ((q.w * self.k).ceil().clamp(1.0, 8192.0), (q.h * self.k).ceil().clamp(1.0, 8192.0));
         let (a, b) = g.map_or(((0.0, 0.0), (0.0, 1.0)), |g| ((g.a.0 - q.x, g.a.1 - q.y), (g.b.0 - q.x, g.b.1 - q.y)));
@@ -608,11 +568,9 @@ impl Kanvas {
         Some(m)
     }
 
-    // ---- ikon: bentuk SVG 24x24
     pub fn ikon(&self, d: &'static str, x: f32, y: f32, u: f32, c: Warna) {
         self.ikon_isi(d, x, y, u, c, None)
     }
-    /// x dan y = titik tengahnya. garis = digambar garisnya saja setebal itu.
     pub fn ikon_isi(&self, d: &'static str, x: f32, y: f32, u: f32, w: Warna, garis: Option<f32>) {
         let g = self.ikon.borrow_mut().entry(d.as_ptr() as usize).or_insert_with(|| Rc::new(svg(d))).clone();
         let mut c = self.c.borrow_mut();
@@ -626,7 +584,6 @@ impl Kanvas {
         c.restore()
     }
 
-    // ---- teks
     // Ukuran hurufnya dihitung dalam piksel layar, bukan lewat perbesaran kanvas, karena yang terakhir dibulatkan femtovg dan hurufnya jadi buram di skala 125%.
     fn cat_teks(&self, p: Paint, h: &[FontId], g: Gaya) -> Paint {
         p.with_font(h).with_font_size(g.u * self.k).with_letter_spacing(g.rapat * g.u * self.k)
@@ -651,7 +608,6 @@ impl Kanvas {
         c.reset_transform();
         let mut baris: Vec<Baris> = vec![];
         let (mut awal, mut lebar) = (0u32, 0f32);
-        // Titik-titiknya diukur tersendiri untuk memotong baris yang kepanjangan.
         let titik = c.measure_text(0.0, 0.0, "…", &p).map_or(0.0, |m| m.width() / self.k);
         for (i, par) in s.split('\n').enumerate() {
             if i > 0 {
@@ -660,7 +616,6 @@ impl Kanvas {
             if g.baris > 0 && baris.len() >= g.baris as usize {
                 break;
             }
-            // Lebar tiap huruf: (nomor byte, huruf, lebar).
             let mut l: Vec<(usize, char, f32)> = par.char_indices().map(|(i, c)| (i, c, 0.0)).collect();
             if let Ok(m) = c.measure_text(0.0, 0.0, par, &p) {
                 for h in &m.glyphs {
@@ -688,7 +643,6 @@ impl Kanvas {
                     });
                     (n.count(), true)
                 } else {
-                    // Turun baris di spasi atau di antara huruf Han dan Jepang; kata yang kepanjangan dipotong di tengah.
                     let (mut x, mut putus, mut muat) = (0.0, 0, 0);
                     for (j, h) in sisa.iter().enumerate() {
                         x += h.2;
@@ -746,13 +700,11 @@ impl Kanvas {
         }
         let mut y = (y + t.g.u * (t.g.tinggi / 2.0 + 0.36)) * k;
         for b in &t.baris {
-            // Huruf yang diam ditaruh pas di piksel supaya tajam.
             let _ = c.fill_text((x + b.x) * k, if bulatkan { y.round() } else { y }, &b.s, &p);
             y += t.tb() * k
         }
         c.restore()
     }
-    /// Tulis teks; hasilnya lebar dan tinggi yang terpakai.
     pub fn tulis(&self, s: &str, g: Gaya, x: f32, y: f32, w: f32, c: Warna) -> (f32, f32) {
         if s.is_empty() {
             return (0.0, 0.0);
@@ -761,7 +713,6 @@ impl Kanvas {
         self.tulis_cat(&t, x, y, Paint::color(cat(c)), true);
         (t.w, t.h)
     }
-    /// Dua yang di bawah ini untuk teks yang bergerak: letaknya tidak dibulatkan ke piksel supaya tidak tersendat.
     pub fn tulis_kuas(&self, t: &Teks, x: f32, y: f32, b: &Gradasi) {
         self.tulis_cat(t, x, y, b.cat(self.k), false)
     }
@@ -770,7 +721,6 @@ impl Kanvas {
     }
 }
 
-/// Baca bentuk SVG (perintah M L H V C S A Z, besar maupun kecil).
 fn svg(d: &str) -> Path {
     let (b, mut i) = (d.as_bytes(), 0);
     let angka = |i: &mut usize, bendera: bool| -> f32 {
@@ -847,7 +797,6 @@ fn svg(d: &str) -> Path {
                 s.close();
                 s.solidity(Solidity::Solid);
                 (x, y) = (ax, ay);
-                // Sesudah z bisa langsung m, atau garis baru dari titik awal.
                 let mut j = i;
                 while j < b.len() && b[j] == b' ' {
                     j += 1
@@ -866,7 +815,6 @@ fn svg(d: &str) -> Path {
     s
 }
 
-/// Jadikan berkas-berkas huruf satu keluarga yang bisa dipakai. Urutannya dari Google Fonts: 500, 700, 800.
 pub fn susun_huruf(k: &Kanvas, l: &[Vec<u8>]) -> Hasil<Huruf> {
     let f: Vec<FontId> = l.iter().filter_map(|b| k.rak.ctx.add_shared_font_with_index(b.clone(), 0).ok()).collect();
     match f[..] {

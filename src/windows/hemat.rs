@@ -1,5 +1,4 @@
 // Spotify sebagai mesin suara di belakang layar: jendelanya disembunyikan, akselerasi grafisnya dimatikan.
-// Lagunya tetap diputar Spotify. Semuanya bisa dimatikan lewat menu profil.
 use crate::data::{catat, sistem};
 use crate::jendela;
 use std::path::{Path, PathBuf};
@@ -10,27 +9,22 @@ use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 static NYALA: AtomicBool = AtomicBool::new(true);
-/// Jendela Spotify yang sedang disembunyikan program ini.
 static SEMBUNYI: AtomicIsize = AtomicIsize::new(0);
 const SETELAN: [(&str, &str); 2] = [("ui.hardware_acceleration", "false"), ("ui.minimize_to_tray", "true")];
 
 pub fn nyala() -> bool {
     NYALA.load(Relaxed)
 }
-/// Dibaca sekali waktu program dibuka.
 pub fn siapkan() {
     let s = std::fs::read_to_string(sistem().join("setelan.json")).unwrap_or_default();
     NYALA.store(serde_json::from_str::<serde_json::Value>(&s).map_or(true, |v| v["hemat"] != false), Relaxed)
 }
 
-// ---------- setelan Spotify ----------
-/// Isi baru berkas setelan. Baris lain, termasuk urutan dan isinya, tidak disentuh.
 fn ganti(b: &[u8], nyala: bool) -> Vec<u8> {
     let mut o = vec![];
     for l in b.split_inclusive(|c| *c == b'\n') {
         let milik = |x: &(&str, &str)| {
             let k = format!("{}=", x.0);
-            // Saat dimatikan hanya nilai yang dipasang program ini yang dibuang.
             l.starts_with(k.as_bytes()) && (nyala || l[k.len()..].trim_ascii() == x.1.as_bytes())
         };
         if !SETELAN.iter().any(milik) {
@@ -76,7 +70,6 @@ pub fn setel() {
     }
 }
 
-// ---------- jendela Spotify ----------
 fn kelas(h: HWND) -> String {
     let mut b = [0u16; 64];
     let n = unsafe { GetClassNameW(h, &mut b) };
@@ -100,7 +93,6 @@ fn cari() -> Vec<HWND> {
     l.retain(|h| milik_spotify(*h, &p));
     l
 }
-/// Sembunyikan jendela Spotify yang sedang dikecilkan. Yang sedang dibuka user tidak diganggu.
 fn rapikan() -> bool {
     let mut ada = false;
     for h in cari() {
@@ -118,7 +110,6 @@ fn tersembunyi() -> Option<HWND> {
     let h = HWND(SEMBUNYI.load(Relaxed) as *mut _);
     (!h.is_invalid() && unsafe { IsWindow(h) }.as_bool() && !unsafe { IsWindowVisible(h) }.as_bool() && milik_spotify(h, &jendela::semua_spotify())).then_some(h)
 }
-/// Munculkan jendela Spotify, atau buka kalau belum jalan.
 pub fn tampilkan() {
     match tersembunyi().or_else(|| cari().into_iter().find(|h| unsafe { IsWindowVisible(*h) }.as_bool())) {
         Some(h) => unsafe {
@@ -130,7 +121,6 @@ pub fn tampilkan() {
         None => jendela::buka_spotify(&[]),
     }
 }
-/// Halofy ditutup: tombol Spotify dikembalikan ke taskbar supaya tetap bisa dibuka.
 pub fn kembalikan() {
     if let Some(h) = tersembunyi() {
         let _ = unsafe { ShowWindow(h, SW_SHOWMINNOACTIVE) };
@@ -145,7 +135,6 @@ pub fn atur(y: bool) {
         kembalikan()
     }
 }
-/// Nyalakan aplikasi Spotify di belakang layar.
 pub fn buka() {
     std::thread::spawn(|| {
         jendela::nyalakan_spotify();
@@ -154,7 +143,6 @@ pub fn buka() {
         }
     });
 }
-/// Spotify baru dinyalakan: tunggu jendelanya muncul dalam keadaan kecil, lalu sembunyikan.
 fn tunggu() {
     for _ in 0..50 {
         if rapikan() {
@@ -166,12 +154,11 @@ fn tunggu() {
 unsafe extern "system" fn dikecilkan(_: HWINEVENTHOOK, _: u32, h: HWND, o: i32, _: i32, _: u32, _: u32) {
     if o == 0 && nyala() && kelas(h) == "Chrome_WidgetWin_1" {
         std::thread::spawn(|| {
-            std::thread::sleep(Duration::from_millis(350)); // biar gerakan mengecilnya selesai
+            std::thread::sleep(Duration::from_millis(350));
             rapikan()
         });
     }
 }
-/// Dipanggil dari utas jendela: Windows memberi tahu tiap ada jendela yang dikecilkan, jadi tidak perlu memeriksa terus.
 pub fn pantau() {
     unsafe { SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZESTART, None, Some(dikecilkan), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS) };
 }

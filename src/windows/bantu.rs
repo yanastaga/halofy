@@ -30,18 +30,15 @@ const KELAS: PCWSTR = if cfg!(feature = "uji") { w!("HalofyUji") } else { w!("Ha
 const TAMPIL: u32 = WM_APP + 1;
 const KELUAR: u32 = WM_APP + 7;
 static UTAMA: AtomicIsize = AtomicIsize::new(0);
-/// Letak jendela terakhir, untuk disimpan kalau Windows tiba-tiba dimatikan.
 pub static LETAK: Mutex<Option<(PathBuf, String)>> = Mutex::new(None);
 
 pub fn utama() -> Option<HWND> {
     let h = UTAMA.load(Ordering::Relaxed);
     (h != 0).then_some(HWND(h as *mut c_void))
 }
-/// Jendela Halofy yang sedang terbuka, milik proses mana pun.
 pub fn cari_jendela() -> Option<HWND> {
     unsafe { FindWindowW(KELAS, None) }.ok()
 }
-/// Pesan dari Explorer: tombol taskbar baru dibuat, dan taskbar dibuka ulang.
 fn pesan_taskbar() -> (u32, u32) {
     static P: OnceLock<(u32, u32)> = OnceLock::new();
     *P.get_or_init(|| unsafe { (RegisterWindowMessageW(w!("TaskbarButtonCreated")), RegisterWindowMessageW(w!("TaskbarCreated"))) })
@@ -52,7 +49,6 @@ pub fn siapkan() {
 pub fn pesan(t: &str) {
     unsafe { MessageBoxW(None, &HSTRING::from(t), &HSTRING::from(NAMA), MB_OK | MB_ICONINFORMATION) };
 }
-/// Benar kalau belum ada Halofy lain. Kalau sudah ada, yang itu dimunculkan.
 pub fn sendirian(diam: bool) -> bool {
     unsafe {
         // Kuncinya sengaja tidak pernah dilepas selama program jalan.
@@ -61,7 +57,7 @@ pub fn sendirian(diam: bool) -> bool {
             return true;
         }
         if diam {
-            return false; // menyala bersama Windows padahal sudah terbuka: tidak usah diapa-apakan
+            return false;
         }
         for _ in 0..20 {
             if let Ok(h) = FindWindowW(KELAS, None) {
@@ -74,12 +70,10 @@ pub fn sendirian(diam: bool) -> bool {
         false
     }
 }
-/// Tutup Halofy yang sedang terbuka secara baik-baik, paling lama 5 detik.
 pub fn tutup_yang_terbuka() {
     unsafe {
         for i in 0..50 {
             let Ok(h) = FindWindowW(KELAS, None) else { return };
-            // WM_CLOSE cuma menyembunyikan kalau Halofy disetel tinggal di tray; versi lama tidak kenal KELUAR.
             if i == 0 || i == 10 {
                 let _ = PostMessageW(h, if i == 0 { KELUAR } else { WM_CLOSE }, WPARAM(0), LPARAM(0));
             }
@@ -90,7 +84,6 @@ pub fn tutup_yang_terbuka() {
 /// Versi uji punya papan klip sendiri, supaya punya pengguna tidak tertimpa.
 #[cfg(feature = "uji")]
 static PAPAN: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
-/// Salin teks ke papan klip.
 pub fn salin(t: &str) -> bool {
     #[cfg(feature = "uji")]
     if let Ok(mut p) = PAPAN.lock() {
@@ -139,7 +132,6 @@ pub fn tempel() -> String {
     }
 }
 
-/// Pilih satu gambar lewat jendela pilih berkas Windows. Dipanggil dari utas lain karena menunggu user.
 pub fn berkas_gambar() -> Option<PathBuf> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -154,7 +146,6 @@ pub fn berkas_gambar() -> Option<PathBuf> {
     }
 }
 
-/// Warna garis tepi jendela mengikuti latar (0xRRGGBB).
 pub fn warna(rgb: u32) {
     let Some(h) = utama() else { return };
     let c = COLORREF((rgb & 0xff) << 16 | (rgb & 0xff00) | (rgb >> 16 & 0xff));
@@ -162,17 +153,14 @@ pub fn warna(rgb: u32) {
         let _ = unsafe { DwmSetWindowAttribute(h, a, &c as *const _ as *const c_void, 4) };
     }
 }
-/// Titipkan pesan khas Windows di jendela yang baru dibuat.
 pub fn titip(h: isize) {
     UTAMA.store(h, Ordering::Relaxed);
     let h = HWND(h as *mut c_void);
     unsafe {
         let _ = SetWindowSubclass(h, Some(proses), 1, 0);
-        // Jendela ini bukan layar penuh, jadi taskbar yang sembunyi otomatis tetap boleh muncul di atasnya.
         let _ = SetPropW(h, w!("NonRudeHWND"), HANDLE(1 as *mut c_void));
         let gelap = BOOL(1);
         let _ = DwmSetWindowAttribute(h, DWMWA_USE_IMMERSIVE_DARK_MODE, &gelap as *const _ as *const c_void, 4);
-        // Ikon besar dan kecilnya dari dalam program, jadi tajam di semua ukuran.
         if let Ok(i) = GetModuleHandleW(None) {
             for (jenis, u) in [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)] {
                 let u = GetSystemMetrics(u);
@@ -187,7 +175,6 @@ pub fn titip(h: isize) {
 pub fn lepas() {
     UTAMA.store(0, Ordering::Relaxed)
 }
-/// Munculkan paling atas walau Windows menahan jendelanya supaya tidak merebut layar.
 pub fn ke_depan() {
     let Some(h) = utama() else { return };
     unsafe {
@@ -198,7 +185,6 @@ pub fn ke_depan() {
         }
     }
 }
-/// Perintah dari `Halofy.exe next` dan sejenisnya. Jawabannya ditulis ke berkas sesudah dikerjakan jendela utama.
 unsafe fn dari_terminal(c: *const COPYDATASTRUCT) -> isize {
     if c.is_null() || (*c).dwData != luar::TANDA || (*c).lpData.is_null() || (*c).cbData > 4000 {
         return 0;
@@ -224,7 +210,6 @@ unsafe extern "system" fn proses(h: HWND, m: u32, w: WPARAM, l: LPARAM, _: usize
         return LRESULT(0);
     }
     match m {
-        // Taskbar yang sembunyi otomatis butuh sedikit celah di tepi bawah supaya masih bisa dimunculkan.
         WM_NCCALCSIZE if w.0 != 0 && IsZoomed(h).as_bool() => {
             let r = DefSubclassProc(h, m, w, l);
             let mut d = APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, ..Default::default() };
@@ -240,7 +225,6 @@ unsafe extern "system" fn proses(h: HWND, m: u32, w: WPARAM, l: LPARAM, _: usize
             kirim(Pesan::Detak);
             return LRESULT(0);
         }
-        // Tombol di gambar kecil taskbar.
         WM_COMMAND if w.0 >> 16 == 0x1800 => {
             kirim(Pesan::Menu([4, 2, 3].get(w.0 & 0xffff).copied().unwrap_or(0)));
             return LRESULT(0);
@@ -251,7 +235,6 @@ unsafe extern "system" fn proses(h: HWND, m: u32, w: WPARAM, l: LPARAM, _: usize
             kirim(Pesan::Tema)
         }
         luar::KLIK_BAKI => {
-            // Klik di tray membuat jendelanya tidak lagi di depan, jadi keadaannya dilihat di sini.
             TERLIHAT.store(IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool(), Ordering::Relaxed);
             match l.0 as u16 as u32 {
                 WM_LBUTTONUP | WM_LBUTTONDBLCLK => kirim(Pesan::Tampil),
@@ -285,7 +268,6 @@ unsafe extern "system" fn proses(h: HWND, m: u32, w: WPARAM, l: LPARAM, _: usize
     }
     DefSubclassProc(h, m, w, l)
 }
-/// Ada game, video, atau presentasi yang memenuhi layar.
 pub fn layar_penuh() -> bool {
     unsafe {
         if SHQueryUserNotificationState().is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE) {
@@ -305,9 +287,11 @@ pub fn layar_penuh() -> bool {
     }
 }
 
-// ---------- Spotify ----------
 fn proses_spotify() -> Vec<(u32, u32)> {
     let mut l = vec![];
+    if crate::fitur::terkurung() {
+        return l;
+    }
     unsafe {
         let Ok(s) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return l };
         let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
@@ -322,13 +306,11 @@ fn proses_spotify() -> Vec<(u32, u32)> {
     }
     l
 }
-/// Nomor proses utama Spotify, kalau sedang terbuka.
 pub fn spotify() -> Option<u32> {
     let l = proses_spotify();
     let semua: HashSet<u32> = l.iter().map(|x| x.0).collect();
     l.iter().find(|x| !semua.contains(&x.1)).map(|x| x.0)
 }
-/// Buka Spotify dalam keadaan dikecilkan. Kalau sudah terbuka, tidak disentuh.
 pub fn nyalakan_spotify() {
     if spotify().is_some() {
         return;
@@ -340,6 +322,9 @@ pub fn nyalakan_spotify() {
     std::thread::sleep(Duration::from_millis(500));
 }
 pub fn buka_spotify(a: &[&str]) {
+    if crate::fitur::terkurung() {
+        return;
+    }
     let f = [("LOCALAPPDATA", "Microsoft/WindowsApps/Spotify.exe"), ("APPDATA", "Spotify/Spotify.exe")]
         .iter()
         .filter_map(|(v, f)| std::env::var_os(v).map(|d| PathBuf::from(d).join(f)))

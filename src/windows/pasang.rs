@@ -50,7 +50,6 @@ fn daftarkan() -> Result<()> {
         RegCloseKey(k).ok()
     }
 }
-/// Sampai versi 4.4.1 namanya Halochord. Daftarnya di Windows dan nyala otomatisnya dipindah ke nama baru; aplikasinya sendiri tidak disentuh.
 fn pindah_nama() {
     if let Ok(p) = pintasan() {
         let _ = std::fs::remove_file(p.with_file_name("Halochord.lnk"));
@@ -68,7 +67,6 @@ pub fn pasang() {
         }
     }
 }
-/// Dijalankan dari daftar aplikasi Windows. Kode di folder sumber sengaja ditinggal.
 pub fn copot() {
     tutup_yang_terbuka();
     if let Ok(p) = pintasan() {

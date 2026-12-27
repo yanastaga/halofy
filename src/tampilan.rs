@@ -23,7 +23,6 @@ const GENRE: [&str; 24] = [
     "Pop", "Hip Hop", "R&B", "Trap Soul", "Indie", "Rock", "Lo-fi", "Jazz", "Soul", "K-Pop", "Dangdut", "Indonesian Pop", "Koplo", "Electronic", "Acoustic", "Classical", "Metal", "Reggae", "Chill", "Focus", "Workout", "Sleep", "Travel", "Sad",
 ];
 
-/// Nama daerah klik tiap kotak isian.
 pub fn isian_id(f: Fokus) -> u64 {
     match f {
         Fokus::Cari => id("cari"),
@@ -35,7 +34,6 @@ pub fn id(x: impl Hash) -> u64 {
     x.hash(&mut h);
     h.finish() | 1
 }
-/// "Nov 22, 2025".
 fn tanggal_pendek(t: &str) -> String {
     let t = tanggal(t);
     match t.split_once(' ') {
@@ -43,11 +41,9 @@ fn tanggal_pendek(t: &str) -> String {
         None => t,
     }
 }
-/// 1 = album (termasuk kompilasi), 2 = single dan EP.
 fn jenis_rilis(r: &Rinci) -> u8 {
     if r.j.eq_ignore_ascii_case("single") || r.j.eq_ignore_ascii_case("ep") { 2 } else { 1 }
 }
-/// Warna hati lagu yang disukai.
 fn merah_muda() -> Warna {
     if terang() { warna(226, 58, 104, 1.0) } else { warna(255, 125, 155, 1.0) }
 }
@@ -60,12 +56,10 @@ fn jam_sekarang() -> (u16, u16, u16) {
 }
 
 impl App {
-    // ---------- masukan ----------
     pub fn catat_kena(&mut self, q: Kotak, id: u64, tip: &str, aksi: Option<Aksi>) -> usize {
         self.kena.push(Kena { q: q.iris(self.batas), id, tip: tip.into(), aksi, kanan: None, seret: None, tarik: None });
         self.kena.len() - 1
     }
-    /// Daerah yang bisa ditekan. Hasilnya seberapa menyala sorotannya (0..1).
     pub fn tekan(&mut self, q: Kotak, id: u64, tip: &str, f: impl Fn(&mut App) + 'static) -> f32 {
         self.catat_kena(q, id, tip, Some(Rc::new(f)));
         self.sorot(id)
@@ -74,7 +68,6 @@ impl App {
         let ke = if self.panas == id && self.seret.is_none() { 1.0 } else { 0.0 };
         self.gerakkan(id, ke, 16.0)
     }
-    /// Nilai yang bergerak halus menuju `ke`, diingat menurut id.
     pub fn gerakkan(&mut self, id: u64, ke: f32, cepat: f32) -> f32 {
         let n = self.ke;
         let e = self.naik.entry(id).or_insert((ke, n));
@@ -112,7 +105,6 @@ impl App {
             self.k.gambar(&b, q, r, m * a)
         }
     }
-    /// Tulisan yang bisa diklik, bergaris bawah waktu disorot. Mengembalikan lebarnya.
     pub fn tautan(&mut self, t: &str, g: Gaya, q: (f32, f32, f32), c: Warna, i: u64, f: impl Fn(&mut App) + 'static) -> f32 {
         let (x, y, w) = q;
         let l = self.k.lebar(t, g).min(w);
@@ -126,7 +118,6 @@ impl App {
         }
         l
     }
-    /// Lingkaran tambah, atau centang hijau kalau lagunya sudah ada di playlist sendiri. `f` diberi letak tombolnya.
     fn cek(&mut self, x: f32, y: f32, u: f32, on: bool, i: u64, f: impl Fn(&mut App, Kotak) + 'static) {
         let q = kotak(x - 17.0, y - 17.0, 34.0, 34.0);
         let s = self.tekan(q, i, if on { "In your playlist" } else { "Add to playlist" }, move |a| f(a, q));
@@ -146,22 +137,18 @@ impl App {
         self.k.tulis(s, g.tengah(), q.x, q.y + (q.h - g.u * g.tinggi) / 2.0, q.w, c);
     }
 
-    // ---------- satu gambar penuh ----------
-    /// Benar kalau masih ada yang bergerak dan perlu digambar lagi segera.
     pub fn gambar(&mut self) -> Hasil<bool> {
         self.ke = self.ke.wrapping_add(1);
         self.dt_asli = self.terakhir.elapsed().as_secs_f32().min(0.1);
-        // Gerakan yang baru mulai tidak boleh langsung melompat sejauh jeda sejak gambar sebelumnya.
         self.dt = if (self.gerak || self.gerak_tinggi) && !self.tadi_sebagian { self.dt_asli } else { self.dt_asli.min(0.012) };
         if self.st.tenang {
-            self.dt = 1.0 // semua gerakan langsung sampai
+            self.dt = 1.0
         }
         self.terakhir = Instant::now();
         self.gerak = self.g.terima(&self.k);
         self.gerak_tinggi = false;
         self.judul_jalan.clear();
         (self.mengisi, self.gerak_cuplik, self.petak, self.tadi_sebagian, self.kapan_penuh) = (false, false, None, false, Instant::now());
-        // Yang terkena kursor menurut gambar sebelumnya.
         let (x, y) = self.kursor;
         let p = self.kena.iter().rev().find(|e| e.q.isi(x, y)).map_or(0, |e| e.id);
         if p != self.panas {
@@ -188,7 +175,6 @@ impl App {
             self.layar_lirik(1.0 - r)
         }
         self.luncur_langkah();
-        // Layar lirik selalu gelap; beranda mengikuti temanya.
         atur_terang(self.st.terang && self.rumah);
         if self.rumah {
             if self.d.putus {
@@ -208,18 +194,15 @@ impl App {
         Ok(self.gerak)
     }
 
-    /// Lapisan putih di atas latar untuk tema terang.
     fn tabir(&self, a: f32) {
         if self.st.terang {
             self.k.bulat(kotak(0.0, 0.0, self.w, self.t), 0.0, warna(246, 242, 250, 0.7 * a))
         }
     }
-    /// Tidak ada menu, jendela kecil, atau keterangan yang mungkin menutupi kotak lirik.
     pub fn atas_kosong(&self) -> bool {
         let tip = self.panas != 0 && self.kena.iter().any(|e| e.id == self.panas && !e.tip.is_empty());
         self.rumah && !tip && self.opsi.is_none() && self.dialog.is_none() && self.kabar.is_none() && self.seret.is_none() && self.tarik.is_none() && self.st.besar.is_none() && self.st.luncur.is_none()
     }
-    /// Hanya kotak lirik di panel kanan dan judul yang bergeser di bar, di atas gambar penuh sebelumnya. Jauh lebih ringan untuk kartu grafis.
     pub fn gambar_sebagian(&mut self) -> Hasil<bool> {
         (self.gerak, self.gerak_tinggi) = (false, false);
         self.dt = 0.012;
@@ -239,7 +222,6 @@ impl App {
         let bar = self.letak_bar();
         let judul = std::mem::take(&mut self.judul_jalan);
         if self.nada_bar() {
-            // Gambar suaranya ada di belakang tombol, jadi seisi bar digambar lagi.
             self.k.potong_mulai(bar);
             self.alas_tempel();
             self.tabir(1.0);
@@ -265,7 +247,6 @@ impl App {
         }
     }
 
-    /// Latar yang bergerak pelan. Dibuat kecil dan tidak tiap kali gambar, karena memang buram: jauh lebih ringan.
     fn latar_gambar(&mut self) {
         let (w, h) = (self.w, self.t);
         let t = self.alir();
@@ -288,7 +269,6 @@ impl App {
             [0.18, 0.82, 0.26, 0.24, 0.3, 0.22, 0.44, 5.3],
             [0.6, 0.3, 0.42, 0.26, 0.21, 0.28, 0.27, 3.3],
         ];
-        // Di layar lirik, latarnya ikut mengembang pelan mengikuti keras suara; di bagian reff sedikit lebih kuat.
         let v = if self.main && !self.rumah { f32::from_bits(self.p.puncak.load(Relaxed)).min(1.0) * if self.lirik.reff(self.mentah()) { 1.5 } else { 1.0 } } else { 0.0 };
         let ketuk = self.gerakkan(id("ketuk"), v, 7.0);
         let Some((rt, _, kapan)) = &mut self.alas else { return };
@@ -325,7 +305,6 @@ impl App {
             self.k.tempel_kecil(&a.0, kotak(0.0, 0.0, self.w, self.t))
         }
     }
-    /// Jam latar: jalan terus, melambat saat dijeda.
     fn alir(&mut self) -> f32 {
         let l = self.naik.entry(id("alir")).or_insert((20.0, 0));
         l.0 += if self.st.tenang { 0.0 } else { self.dt_asli } * if self.main || self.kunci_lagu.is_empty() { 1.0 } else { 0.25 };
@@ -333,7 +312,6 @@ impl App {
         l.0
     }
 
-    // ---------- beranda ----------
     fn layar_putus(&mut self) {
         let q = kotak(JARAK, ATAS, self.w - JARAK * 2.0, self.t - ATAS - JARAK);
         self.k.kaca(q, 22.0);
@@ -365,8 +343,6 @@ impl App {
 
     fn garis_atas(&mut self) {
         let c = ATAS / 2.0;
-        // Waktu layar penuh hanya tombol jendelanya yang hilang; yang lain tidak ikut bergeser.
-        // Di Mac tiga tombol jendelanya ada di kiri atas, di Windows dan Linux di kanan.
         let kr = if TOMBOL_MAC { 66.0 } else { 0.0 };
         if let Some(b) = self.ikon.clone() {
             self.k.gambar(&b, kotak(kr + 20.0, c - 15.0, 30.0, 30.0), 9.0, 1.0)
@@ -383,9 +359,9 @@ impl App {
         self.tombol_ikon(ikon::MAJU, x + 59.0, c, 19.0, 21.0, putih(if j { 1.0 } else { 0.3 }), "Go forward", |a| {
             a.maju_hal();
         });
-        // Tengah: beranda dan kotak cari.
-        let lb = (self.w * 0.34).clamp(260.0, 520.0);
-        let kiri = ((self.w - lb - 52.0) / 2.0).max(x + 92.0);
+        let akun = self.w - if TOMBOL_MAC { 64.0 } else { 196.0 };
+        let lb = (self.w * 0.34).clamp(260.0, 520.0).min(akun - x - 154.0).max(150.0);
+        let kiri = ((self.w - lb - 52.0) / 2.0).min(akun - lb - 62.0).max(x + 92.0);
         let di = self.h().k == K::Awal;
         let s = self.tekan(kotak(kiri, c - 22.0, 44.0, 44.0), id("Home"), "Home", |a| a.ke_awal());
         self.k.kaca_kecil(kotak(kiri, c - 22.0, 44.0, 44.0), 22.0, if di { 0.1 } else { 0.0 } + s * 0.08);
@@ -409,10 +385,9 @@ impl App {
         self.k.garis((q.kanan() - 45.0, c - 11.0), (q.kanan() - 45.0, c + 11.0), putih(0.24), 1.0);
         let di = self.h().k == K::Jelajah;
         self.tombol_ikon(ikon::KISI, q.kanan() - 23.0, c, 18.0, 19.0, if di { hijau() } else { putih(0.95) }, "Browse", |a| a.ke_jelajah());
-        // Kanan: profil. Tetap ada waktu akunnya belum diketahui, karena menu untuk login lagi ada di sini.
         {
             let o = self.orang.clone();
-            let q = kotak(self.w - if TOMBOL_MAC { 64.0 } else { 196.0 }, c - 22.0, 44.0, 44.0);
+            let q = kotak(akun, c - 22.0, 44.0, 44.0);
             let i = id("akun");
             let buka = self.opsi.as_ref().is_some_and(|x| x.pemilik == i);
             let s = self.tekan(q, i, o.as_ref().map_or("Account", |o| &o.n), move |a| a.menu_akun(q, i));
@@ -436,7 +411,6 @@ impl App {
             self.gambar_url(&o.g, q, q.w / 2.0)
         }
     }
-    /// Kotak isian teks dengan kursor dan pilihan.
     pub fn isian(&mut self, q: Kotak, f: Fokus, kosong: &str, u: f32) {
         let g = gaya(u, 500);
         let i = match f {
@@ -471,7 +445,6 @@ impl App {
             }
         })
     }
-    /// Kotak isian beberapa baris, untuk keterangan playlist.
     fn isian_banyak(&mut self, q: Kotak, kosong: &str, u: f32) {
         let Some(Dialog { bentuk: Bentuk::Rincian(r), .. }) = &self.dialog else { return };
         let i = &r.ket;
@@ -500,7 +473,6 @@ impl App {
             }
         })
     }
-    /// Klik di kotak isian: pindahkan kursor teks ke huruf terdekat.
     pub fn klik_isian(&mut self, x: f32) {
         let f = self.fokus;
         let Some(q) = self.kena.iter().rev().find(|e| e.id == isian_id(f)).map(|e| e.q) else { return };
@@ -542,8 +514,6 @@ impl App {
         }
     }
 
-    // ---------- kiri: koleksi ----------
-    /// Baris cari dan urutan di atas koleksi.
     fn alat_sisi(&mut self, q: Kotak, y: f32) {
         if self.lkp.cari_sisi {
             self.kotak_cari(kotak(q.x + 12.0, y - 2.0, q.w - 62.0, 34.0), Fokus::Sisi, "Search in Your Library");
@@ -567,7 +537,6 @@ impl App {
         self.k.tulis(t, g, b.x + 12.0, b.y + 7.0, w - 40.0, putih(0.8 + 0.2 * s));
         self.k.ikon(ikon::URUT, b.kanan() - 18.0, b.y + 16.0, 17.0, putih(0.8 + 0.2 * s))
     }
-    /// Isi koleksi dalam bentuk padat (satu baris tanpa gambar) atau petak.
     fn isi_sisi(&mut self, x: &Isi, b: Kotak, padat: bool, a: f32, nama: &str) {
         let jalan = self.ada_lagu() && !self.dari.is_empty() && self.dari == x.n;
         let c = if jalan { Warna { a, ..hijau() } } else { putih(a) };
@@ -617,8 +586,9 @@ impl App {
         }
         let (bx, by) = if luas { (q.kanan() - 32.0, q.y + 31.0) } else { (q.x + 36.0, q.y + 80.0) };
         self.k.kaca_kecil(kotak(bx - 19.0, by - 19.0, 38.0, 38.0), 19.0, 0.0);
-        let (tb, ti) = (kotak(bx - 19.0, by - 19.0, 38.0, 38.0), id("Create playlist or folder"));
-        self.tombol_ikon(ikon::TAMBAH, bx, by, 19.0, 19.0, putih(1.0), "Create playlist or folder", move |a| a.menu_tambah(tb, ti));
+        let buat = if crate::soloist::nyala() { "Create playlist" } else { "Create playlist or folder" };
+        let (tb, ti) = (kotak(bx - 19.0, by - 19.0, 38.0, 38.0), id(buat));
+        self.tombol_ikon(ikon::TAMBAH, bx, by, 19.0, 19.0, putih(1.0), buat, move |a| a.menu_tambah(tb, ti));
         let mut atas = if luas { q.y + 60.0 } else { q.y + 108.0 };
         let jenis = [("playlist", "Playlists"), ("artist", "Artists"), ("album", "Albums"), ("show", "Podcasts")];
         let ada: Vec<_> = jenis.into_iter().enumerate().filter(|x| self.pustaka.iter().any(|p| p.j() == x.1 .0)).collect();
@@ -626,10 +596,8 @@ impl App {
         if luas && ada.len() > 1 {
             let mut x = q.x + 12.0;
             let kuat = self.k.pudar.get();
-            // Playlist sedang dipilih: tersisa itu dan "By you", seperti di Spotify.
             let satu = self.saring_sisi == 1;
             let l: Vec<_> = ada.into_iter().filter(|x| !satu || x.0 == 0).map(|(i, (_, n))| (i as u8 + 1, n, self.k.lebar(n, gaya(14.0, 700)) + 28.0)).collect();
-            // Tidak muat semua: yang terpotong disembunyikan, dan tombol panah menggeser deretannya.
             let (kiri, kanan) = (x, q.kanan() - 12.0);
             let lebih = if satu { 0.0 } else { l.iter().map(|x| x.2 + 8.0).sum::<f32>() - 8.0 - (kanan - kiri) };
             let ujung = lebih > 0.0 && self.lkp.keping_ujung;
@@ -675,13 +643,11 @@ impl App {
             self.k.tulis("Nothing found in Your Library.", gaya(14.0, 500).baris(2).tengah(), q.x + 14.0, d.y + 24.0, q.w - 28.0, redup());
         }
         let ada_folder = l.iter().any(|x| x.folder());
-        // 0 = padat, 1 = daftar, 2 = petak.
         let rupa = if luas { self.rupa_sisi() } else { 1 };
         let lk = (q.w - 14.0) / 2.0;
         let t = [36.0, 62.0, lk + 40.0][rupa];
         self.sisi.maks = if rupa == 2 { l.len().div_ceil(2) } else { l.len() } as f32 * t - d.h + 6.0;
         if self.seret.is_some() && d.isi(self.kursor.0, self.kursor.1) {
-            // Lagu dibawa ke dekat tepi: koleksinya ikut bergulir.
             let ky = self.kursor.1;
             let v = if ky < d.y + 40.0 { ky - d.y - 40.0 } else if ky > d.bawah() - 40.0 { ky - d.bawah() + 40.0 } else { 0.0 };
             if v != 0.0 {
@@ -742,7 +708,6 @@ impl App {
                 let r = self.rinci(x);
                 self.gambar_url(&r.g, g, if x.j() == "artist" { 24.0 } else { 10.0 });
                 if luas && s > 0.02 && self.seret.is_none() {
-                    // Covernya jadi tombol putar waktu disorot.
                     let y = x.clone();
                     let z = self.tekan(g, im, "", move |a| a.putar(&y, im, false, None));
                     self.k.bulat(g, if x.j() == "artist" { 24.0 } else { 10.0 }, warna(0, 0, 0, 0.5 * s));
@@ -770,7 +735,6 @@ impl App {
         self.batas = kotak(0.0, 0.0, self.w, self.t);
         self.bilah(d, 0)
     }
-    /// Tanda sedang diputar: tiga batang kecil yang naik turun.
     fn nada(&mut self, x: f32, y: f32, z: f32) {
         let t = if self.main { self.mentah() as f32 / 1000.0 } else { 0.0 };
         for i in 0..4 {
@@ -800,7 +764,6 @@ impl App {
             _ => &mut self.gulir_antre,
         }
     }
-    /// Bilah gulir tipis; muncul saat kursor ada di daerahnya.
     fn bilah(&mut self, q: Kotak, i: u8) {
         let g = *self.gulir_mut(i);
         if g.maks <= 1.0 {
@@ -815,7 +778,6 @@ impl App {
         self.k.bulat(b, 2.5, putih(0.34 * a))
     }
 
-    // ---------- tengah ----------
     fn tengah(&mut self, q: Kotak) {
         self.k.kaca(q, 22.0);
         let mut h = std::mem::take(&mut self.hal[self.di]);
@@ -826,7 +788,6 @@ impl App {
         } else {
             self.masuk = 1.0
         }
-        // Kepala halaman diwarnai cover-nya, seperti di Spotify, tapi tetap kaca.
         if let Some(w) = h.warna {
             let a = if terang() { 0.4 } else { 0.62 } * (1.0 - h.g.y / 420.0).clamp(0.0, 1.0) * self.masuk;
             if a > 0.0 {
@@ -847,6 +808,9 @@ impl App {
             K::Cari => {
                 let mut kx = x;
                 for (v, n) in [("", "All"), ("track", "Songs"), ("artist", "Artists"), ("album", "Albums"), ("playlist", "Playlists"), ("show", "Podcasts"), ("episode", "Episodes")] {
+                    if kx > x && kx + self.k.lebar(n, gaya(14.0, 700)) + 28.0 > x + w {
+                        (kx, y) = (x, y + 41.0)
+                    }
                     kx += self.keping(n, kx, y, h.jenis == v, move |a| a.cari_lagu(Some(v))) + 8.0
                 }
                 y += 50.0;
@@ -873,6 +837,10 @@ impl App {
             let id = h.id;
             self.tunda(0, move |a| a.lagi(id))
         }
+        if h.k == K::Cari && h.sudah > 0 && h.sudah < h.jumlah && !h.sibuk && h.g.ke > h.g.maks - 900.0 {
+            let id = h.id;
+            self.tunda(0, move |a| a.cari_lagi(id))
+        }
         self.hal[self.di] = h;
         self.pilihan_gambar(q);
         self.bilah(kotak(q.x, q.y + 10.0, q.w, q.h - 20.0), 1)
@@ -882,7 +850,7 @@ impl App {
         let podcast = self.saringan == 2;
         let untuk: Vec<Isi> = self.data.as_ref().map(|d| d.mix.clone()).filter(|l| !l.is_empty()).unwrap_or_else(|| self.lanjutkan());
         if !podcast && !untuk.is_empty() {
-            let t = atur_terang(false); // tulisannya di atas gambar
+            let t = atur_terang(false);
             self.sorotan_gambar(&untuk, kotak(x, y, w, 196.0));
             atur_terang(t);
             y += 214.0
@@ -898,7 +866,6 @@ impl App {
         }
         y += 48.0;
         if !podcast {
-            // Pintasan.
             let l = self.pintasan();
             let n = if w > 760.0 { 4 } else { 2 };
             let lb = (w - 9.0 * (n - 1) as f32) / n as f32;
@@ -913,7 +880,6 @@ impl App {
             self.k.tulis(t, gaya(15.0, 500).tengah(), x, y + 30.0, w, redup());
             return y + 80.0;
         };
-        // Susunan baris dibuat ulang kalau isinya berubah; geserannya diingat menurut judul.
         let baru: Vec<Isi> = self.riwayat().into_iter().filter(|x| x.lagu()).take(18).collect();
         if podcast && d.podcast.is_empty() {
             self.k.tulis("Podcasts couldn't be loaded. They'll be back in a few minutes.", gaya(15.0, 500).tengah(), x, y + 30.0, w, redup());
@@ -922,7 +888,6 @@ impl App {
         let l = if podcast {
             vec![bagian("New podcast episodes", self.st.episode.clone(), Rupa::Jajar), bagian("Popular podcasts", d.podcast.clone(), Rupa::Kotak)]
         } else {
-            // Berandanya disusun dari yang sering didengar. Lewat aplikasi Spotify daftar itu tidak ada, jadi raknya tidak muncul.
             let mut l = vec![
                 bagian("Albums you keep coming back to", d.mix.clone(), Rupa::Jajar),
                 bagian("Your top songs this month", d.untuk.clone(), Rupa::Jajar),
@@ -947,7 +912,6 @@ impl App {
         h.bagian = l;
         self.bagian_gambar(h, x, y + 4.0, w, q)
     }
-    /// Pilihan teratas: ganti sendiri tiap hari, dan bisa dipilih dari kotak kecil di kanannya.
     fn sorotan_gambar(&mut self, l: &[Isi], q: Kotak) {
         let (jam, tgl, _) = jam_sekarang();
         if self.sorotan >= l.len().min(9) {
@@ -998,7 +962,9 @@ impl App {
         if tx + lebar + 8.0 + self.k.lebar(n, gaya(15.0, 800)) + 36.0 > q.kanan() - 14.0 {
             n = "View"
         }
-        self.tombol_teks(n, tx + lebar + 8.0, q.y + 134.0, move |a| a.buka(&y));
+        if tx + lebar + 8.0 + self.k.lebar(n, gaya(15.0, 800)) + 36.0 <= q.kanan() {
+            self.tombol_teks(n, tx + lebar + 8.0, q.y + 134.0, move |a| a.buka(&y));
+        }
         if kecil {
             for (i, m) in l.iter().take(9).enumerate() {
                 let b = kotak(q.kanan() - 186.0 + (i % 3) as f32 * 58.0, q.y + 15.0 + (i / 3) as f32 * 58.0, 50.0, 50.0);
@@ -1029,7 +995,6 @@ impl App {
         self.teks_tengah(t, gaya(15.0, 800), q, putih(1.0));
         w
     }
-    /// Tombol bulat kecil untuk memutar, muncul saat disorot.
     pub fn putar_bulat(&mut self, cx: f32, cy: f32, r: f32, a: f32, i: u64, x: &Isi) {
         let q = kotak(cx - r, cy - r, r * 2.0, r * 2.0);
         let y = x.clone();
@@ -1096,7 +1061,6 @@ impl App {
         self.k.tulis(&x.n, gaya(15.0, 700), g.x, g.bawah() + 9.0, g.w, if kini { hijau() } else { putih(1.0) });
         let a = if artis { "Artist" } else if !x.a.is_empty() && x.a != "Spotify" { &x.a } else { x.nama_jenis() };
         if x.j() == "album" && !r.r.is_empty() && (kunci == "Discography" || kunci.starts_with("More by ")) {
-            // Di halaman artisnya sendiri: tahun dan jenisnya. Tanggal lengkapnya muncul waktu disorot.
             self.k.tulis(&format!("{} • {}", r.r.split('-').next().unwrap_or(""), if r.j.is_empty() { "Album" } else { &r.j }), gaya(13.5, 500), g.x, g.bawah() + 30.0, g.w, redup());
             self.kena[k].tip = tanggal(&r.r)
         } else if (x.lagu() || x.j() == "album") && !x.a.is_empty() {
@@ -1189,7 +1153,6 @@ impl App {
         }
         y
     }
-    /// Pencarian: hasil teratas di kiri, empat lagu di kanan.
     fn teratas(&mut self, h: &mut Halaman, x: f32, y: f32, w: f32) -> f32 {
         let lb = (w * 0.38).clamp(220.0, 380.0);
         self.k.tulis("Top result", gaya(21.0, 800), x, y + 5.0, lb, putih(1.0));
@@ -1231,7 +1194,6 @@ impl App {
         self.k.tulis("Browse all", gaya(24.0, 800), x, y + 2.0, w, putih(1.0));
         let n = (w / 190.0).floor().max(2.0);
         let l = (w - 12.0 * (n - 1.0)) / n;
-        // Warnanya dari awan latar, jadi tetap senada dengan cover.
         let l6 = self.latar.as_ref().map_or(vec![[0.3, 0.2, 0.4]], |l| l.warna.clone());
         for (i, g) in GENRE.into_iter().enumerate() {
             let (k, b) = ((i % n as usize) as f32, (i / n as usize) as f32);
@@ -1246,7 +1208,6 @@ impl App {
         y + 48.0 + (24.0 / n).ceil() * 104.0
     }
 
-    // ---------- playlist, album, artis, podcast ----------
     fn hal_isi(&mut self, h: &mut Halaman, x: f32, mut y: f32, w: f32, q: Kotak) -> f32 {
         let j = h.x.j().to_string();
         let r = self.rinci(&h.x);
@@ -1263,7 +1224,6 @@ impl App {
         let mut ty = g.bawah() - judul.h - ket - 24.0 - 26.0;
         ty = ty.max(g.y - 4.0);
         if h.punya {
-            // Klik sampulnya untuk mengganti.
             let y = h.x.clone();
             let s = self.tekan(g, id("sampul"), "", move |a| a.edit_playlist(&y));
             if s > 0.0 {
@@ -1272,7 +1232,6 @@ impl App {
                 self.k.tulis("Edit details", gaya(14.5, 700).tengah(), g.x, g.y + u / 2.0 + 14.0, u, asli(s));
             }
         } else if !h.suka {
-            // Selain itu, klik untuk melihat gambarnya lebih besar.
             let b = self.rinci(&h.x).g;
             self.tekan(g, id("sampul"), "View cover", move |a| a.buka_besar(&b));
         }
@@ -1297,12 +1256,11 @@ impl App {
                         }
                         None => drop(self.k.tulis(t, g, lx, ty, sisa, putih(0.76))),
                     }
-                    lx += self.k.lebar(&format!("{t}."), g) - self.k.lebar(".", g) // spasi di ujung tidak ikut terukur sendiri
+                    lx += self.k.lebar(&format!("{t}."), g) - self.k.lebar(".", g)
                 }
             }
             ty += ket
         }
-        // Pemilik, jumlah lagu, dan lamanya.
         let mut mx = tx;
         let saya = self.orang.clone().filter(|o| o.n == h.sub && !h.sub.is_empty());
         if let Some(o) = saya {
@@ -1329,7 +1287,6 @@ impl App {
             self.k.tulis(&if h.sub.is_empty() && h.artis.is_empty() { t } else { format!("• {t}") }, gaya(14.0, 500), mx, ty, tx + tw - mx, putih(0.8));
         }
         y = g.bawah() + 22.0;
-        // Tombol.
         let i = id(("hal-main", h.id));
         let x2 = h.x.clone();
         let c = kotak(x + 2.0, y, 54.0, 54.0);
@@ -1373,7 +1330,6 @@ impl App {
         bx += 48.0;
         let mut batas = x + w;
         if j == "playlist" && !h.lagu.is_empty() {
-            // Kanan: urutkan dan cari di playlist ini.
             let g = gaya(14.0, 700);
             let t = crate::fitur::URUTAN[h.urut as usize];
             let tw = self.k.lebar(t, g);
@@ -1417,13 +1373,11 @@ impl App {
         if h.lagu.is_empty() {
             return y;
         }
-        // Kepala tabel, seperti di Spotify.
         let kolom = w > 640.0 && j == "playlist";
         let tgl = kolom && w > 780.0 && h.lagu.iter().any(|x| !x.t.is_empty());
         let putar = w > 520.0 && j == "album" && h.lagu.iter().any(|x| self.rinci.get(&x.u).is_some_and(|r| r.n > 0));
         let urut = (h.urut, h.turun);
         self.k.tulis("#", gaya(14.0, 500).tengah(), x - 2.0, y, 34.0, redup());
-        // Nama kolomnya bisa diklik untuk mengurutkan.
         self.kepala("Title", 1, urut, x + 40.0, y);
         if kolom {
             self.kepala("Album", 3, urut, x + w * if tgl { 0.46 } else { 0.56 }, y);
@@ -1448,7 +1402,6 @@ impl App {
             return y + 80.0;
         }
         if let Some(u) = self.st.tuju.clone() {
-            // Dibuka lewat tautan lagunya: tunjuk barisnya.
             let i = daftar.iter().position(|x| x.u == u);
             if i.is_some() || h.sudah >= h.jumlah {
                 self.st.tuju = None
@@ -1458,12 +1411,10 @@ impl App {
                 self.tunda(0, move |a| a.lihat_baris(i))
             }
         }
-        // Urutan hanya bisa diubah di playlist sendiri, waktu tampilannya memang urutan aslinya.
         let bebas = h.punya && h.urut == 0 && !(self.saring_buka && !self.saring_lagu.t.is_empty());
         if bebas {
             self.sela.push(crate::fitur::Sela { q: kotak(x - 8.0, y - 28.0, w + 16.0, daftar.len() as f32 * tb + 90.0).iris(q), y0: y, tb, l: daftar.clone(), antre: false });
             if self.seret.as_ref().is_some_and(|s| s.putaran()) {
-                // Dekat tepi atas atau bawah, daftarnya ikut bergulir.
                 let (kx, ky) = self.kursor;
                 if kx > q.x && kx < q.kanan() {
                     let d = if ky < q.y + 70.0 { ky - q.y - 70.0 } else if ky > q.bawah() - 70.0 { ky - q.bawah() + 70.0 } else { 0.0 };
@@ -1495,7 +1446,6 @@ impl App {
         }
         if bebas { self.saran_gambar(h, x, y + 26.0, w, q) } else { y }
     }
-    /// Lagu yang mungkin cocok, di bawah playlist sendiri. Baru dicari waktu bagian ini terlihat.
     fn saran_gambar(&mut self, h: &mut Halaman, x: f32, y: f32, w: f32, q: Kotak) -> f32 {
         let tampak = y < q.bawah() + 60.0;
         let Some(l) = h.saran.clone() else {
@@ -1529,7 +1479,6 @@ impl App {
         }
         y + 64.0 + l.len() as f32 * tb
     }
-    /// Nama kolom. Diklik sekali mengurutkan, dua kali membalik, tiga kali kembali semula.
     fn kepala(&mut self, t: &'static str, n: u8, (urut, turun): (u8, bool), x: f32, y: f32) {
         let g = gaya(14.0, 500);
         let l = self.k.lebar(t, g);
@@ -1543,7 +1492,6 @@ impl App {
             self.k.garis((cx, cy + d), (cx + 4.0, cy - d), c, 1.6)
         }
     }
-    /// Baris "Liked Songs" di halaman artis: lagu dari artis itu yang sudah disukai.
     fn suka_artis(&mut self, h: &Halaman, x: f32, y: f32, w: f32) -> f32 {
         if h.suka_artis.is_empty() {
             return y;
@@ -1561,7 +1509,6 @@ impl App {
         self.k.tulis(&format!("{} by {}", banyak(h.suka_artis.len(), "song"), h.judul), gaya(13.5, 500), g.kanan() + 14.0, q.y + 33.0, q.w - 90.0, redup());
         y + 86.0
     }
-    /// Rilisan artisnya: disaring menurut jenisnya, yang terbaru di depan.
     fn susun_disko(&mut self, h: &mut Halaman) {
         let k = (h.disko_j, h.disko.iter().filter(|x| self.rinci.contains_key(&x.u)).count());
         if h.disko_k == k || h.disko.is_empty() {
@@ -1585,7 +1532,6 @@ impl App {
             e.tip = if on { "Remove from Your Library" } else { "Save to Your Library" }.into()
         }
     }
-    /// Tombol untuk lagu-lagu yang dipilih, mengambang di bawah halamannya.
     fn pilihan_gambar(&mut self, q: Kotak) {
         let n = self.lkp.pilih.len();
         if n == 0 {
@@ -1633,7 +1579,6 @@ impl App {
             a.lepas_pilihan();
         });
     }
-    /// Garis tempat lagu yang diseret akan disisipkan.
     fn garis_sela(&mut self) {
         let Some(l) = &self.seret else { return };
         let (kx, ky) = self.kursor;
@@ -1650,7 +1595,6 @@ impl App {
         let s = self.tekan(q, i, tip, f);
         let z = self.gerakkan(id(("hati", i)), on as u8 as f32, 14.0);
         self.k.bulat(q, 20.0, putih(0.14 * s));
-        // Membesar sebentar waktu baru disukai.
         let u = u * (1.0 + 0.28 * (z * (1.0 - z) * 4.0) * on as u8 as f32);
         if on {
             self.k.ikon(ikon::HATI, x, y, u, merah_muda())
@@ -1697,7 +1641,6 @@ impl App {
         if self.fokus_id == i || self.st.garis && no.is_some() && no == self.st.baris.map(|b| b + 1) {
             self.k.bingkai(kotak(q.x, q.y + 1.0, q.w, q.h - 2.0), 13.0, putih(0.9), 2.0)
         }
-        // Baris padat: satu baris saja, tanpa cover.
         let padat = q.h < 50.0;
         let r = self.rinci(x);
         let kini = self.sama(x);
@@ -1739,7 +1682,6 @@ impl App {
         let album = if o.kolom { dalam(if o.tgl { 0.46 } else { 0.56 }) } else if o.putar { kanan - 110.0 } else { kanan };
         let tw = album - kx - 14.0;
         let c = if kini { hijau() } else { putih(a) };
-        // Padat: artisnya di kolom sendiri, di kanan judul.
         let (mut ax, ay, tw) = if padat {
             let jw = tw * 0.57;
             self.k.tulis(&x.n, gaya(14.5, 700), kx, cy - 10.0, jw - 14.0, c);
@@ -1749,16 +1691,15 @@ impl App {
             (kx, cy + 1.0, tw)
         };
         if r.e {
-            // Tanda E (explicit).
             self.k.bulat(kotak(ax, ay + 2.5, 15.0, 15.0), 3.5, putih(0.62));
             self.k.tulis("E", gaya(10.0, 800).tengah(), ax - 1.0, ay + 3.5, 17.0, gelap());
             ax += 21.0
         }
-        let art = if x.a.is_empty() { x.nama_jenis() } else { &x.a };
+        let kapan = [if x.j() == "episode" { tanggal_pendek(&r.r) } else { String::new() }, r.p.clone()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" • ");
+        let art = if !x.a.is_empty() { &x.a } else if kapan.is_empty() { x.nama_jenis() } else { &kapan };
         if x.a.is_empty() {
             self.k.tulis(art, gaya(13.5, 500), ax, ay, tw - (ax - kx), putih(0.72 * a));
         } else {
-            // Diklik: pilih mau ke artisnya atau ke albumnya.
             let y = x.clone();
             let l = self.k.lebar(art, gaya(13.5, 500)).min(tw - (ax - kx));
             let b = kotak(ax, ay - 1.0, l, 20.0);
@@ -1780,7 +1721,6 @@ impl App {
             self.k.tulis(&ringkas(r.n), gaya(13.5, 500).kanan(), album, cy - 9.0, kanan - album - 14.0, redup());
         }
         if !sempit {
-            // Hati cuma penuh kalau lagunya memang ada di Liked Songs.
             let on = x.lagu() && self.disukai.contains(&x.u);
             let ada = self.bercentang(x);
             if o.tambah {
@@ -1810,7 +1750,6 @@ impl App {
         }
     }
 
-    // ---------- kanan ----------
     fn panel_gambar(&mut self, q: Kotak, tebal: bool) {
         if tebal {
             self.k.bulat(q, 22.0, muka(30, 23, 38, 0.97));
@@ -1826,10 +1765,8 @@ impl App {
         }
         self.k.potong_usai();
         self.batas = kotak(0.0, 0.0, self.w, self.t);
-        // Tab di atasnya.
         let b = kotak(q.x + 12.0, q.y + 12.0, 238.0, 38.0);
         self.catat_kena(b, id("tab-alas"), "", None);
-        // Makin rapat begitu isinya lewat di belakangnya, supaya tulisannya tidak bertumpuk.
         let pekat = 0.66 + 0.31 * (self.gulir_mut(if self.panel_antre { 3 } else { 2 }).y / 60.0).clamp(0.0, 1.0);
         self.k.bulat(b, 19.0, muka(24, 18, 31, pekat));
         self.k.tepi(b, 19.0, 0.5);
@@ -1851,7 +1788,6 @@ impl App {
         });
         self.bilah(kotak(q.x, q.y + 56.0, q.w, q.h - 66.0), if self.panel_antre { 3 } else { 2 })
     }
-    /// Kotak lirik di panel kanan. Gerakannya sama dengan layar lirik, hurufnya tetap kecil. Mengembalikan tepi bawahnya.
     fn cuplikan_gambar(&mut self, kx: f32, y: f32, kw: f32) -> f32 {
         let q = kotak(kx + 16.0, y + 41.0, kw - 32.0, 0.0);
         let g = gaya(18.5, 800).baris(3).tinggi(1.27);
@@ -1862,7 +1798,7 @@ impl App {
         self.gerak_tinggi |= self.gerak;
         self.gerak = lain;
         if b.y > self.batas.bawah() || b.bawah() < self.batas.y {
-            return b.bawah(); // sedang tergulir keluar panel
+            return b.bawah();
         }
         let s = self.tekan(b, id("plir"), "Open lyrics", |a| a.buka_lirik());
         self.k.kaca_kecil(b, 17.0, 0.05 * s);
@@ -1892,7 +1828,6 @@ impl App {
         self.gerak |= self.gulir_lagu.langkah(self.dt);
         let mut y = q.y - self.gulir_lagu.y;
         let y0 = y;
-        // Cover yang memudar ke bawah.
         let c = kotak(q.x, y, q.w, q.w * 1.02);
         self.cover_pudar(c, q);
         self.tekan(kotak(c.x, c.y + 56.0, c.w, c.h - 100.0), id("hcov"), "Open lyrics", |a| a.buka_lirik());
@@ -1920,16 +1855,13 @@ impl App {
         }
         y += 34.0;
         let (kx, kw) = (q.x + 12.0, q.w - 24.0);
-        // Cuplikan lirik.
         if self.d.iklan == 0 && !self.podcast() {
             let bawah = self.cuplikan_gambar(kx, y, kw);
-            // Di bawah tab dan tidak di panel mengambang: boleh digambar sendiri.
             if self.ket.is_empty() && y > q.y + 60.0 && y < q.bawah() - 40.0 && self.w >= 1120.0 {
                 self.petak = Some((q, kotak(kx, y, kw, bawah - y)))
             }
             y = bawah + 14.0
         }
-        // Tentang artisnya.
         let inf = std::mem::take(&mut self.info);
         if let (Some(a), false) = (inf.artis.first(), inf.pendengar.is_empty()) {
             let g = gaya(14.0, 500).baris(3).tinggi(1.4);
@@ -1941,7 +1873,6 @@ impl App {
             if let Some((f, m)) = self.g.ambil(&inf.foto, true) {
                 let fq = kotak(b.x + 1.0, b.y + 1.0, b.w - 2.0, 158.0);
                 if let Some(p) = self.k.gradasi((0.0, fq.y + 80.0), (0.0, fq.bawah()), &[(0.0, putih(1.0)), (1.0, putih(0.0))]) {
-                    // Wajah biasanya di atas, jadi potongannya digeser ke atas.
                     self.k.lapis(kotak(fq.x, fq.y, fq.w, fq.h + 40.0), 16.0, Some(&p), || self.k.potong(fq, || self.k.gambar(&f, kotak(fq.x, fq.y - fq.w * 0.12, fq.w, fq.w), 0.0, m)))
                 }
             }
@@ -1952,7 +1883,6 @@ impl App {
             self.k.tulis(&inf.cerita, g, kx + 16.0, y + 208.0, kw - 32.0, putih(0.76));
             y = b.bawah() + 14.0
         }
-        // Berikutnya.
         let l: Vec<Isi> = self.antrean.iter().take(3).cloned().collect();
         if !l.is_empty() {
             let b = kotak(kx, y, kw, 48.0 + l.len() as f32 * 54.0);
@@ -2000,7 +1930,6 @@ impl App {
         self.info = inf;
         self.gulir_lagu.maks = y - y0 - q.h
     }
-    /// Cover dengan perpindahan halus dari cover sebelumnya. `bulat` = sudut.
     fn cover_gambar(&mut self, q: Kotak, r: f32, a: f32) {
         let t = (self.cover_sejak.elapsed().as_secs_f32() / 0.3).min(1.0);
         if t < 1.0 {
@@ -2033,7 +1962,6 @@ impl App {
             }
         })
     }
-    /// Lagu yang baru saja diputar, yang terakhir paling atas.
     fn panel_riwayat(&mut self, q: Kotak) {
         self.gerak |= self.gulir_antre.langkah(self.dt);
         let l: Vec<Isi> = self.riwayat().into_iter().filter(|x| x.putaran()).collect();
@@ -2072,7 +2000,6 @@ impl App {
             }
             let g = gaya(14.0, 700);
             match self.asal().filter(|_| n == 2) {
-                // Klik nama playlistnya untuk membukanya.
                 Some(p) => {
                     let l = self.k.tulis("Next from: ", g, x + 10.0, y + 4.0, w, putih(0.84)).0 + 5.0;
                     self.tautan(&p.n.clone(), g, (x + 10.0 + l, y + 4.0, w - 20.0 - l), putih(0.84), id("asal"), move |a| a.buka(&p));
@@ -2105,9 +2032,7 @@ impl App {
         self.gulir_antre.maks = y - y0 - q.h
     }
 
-    // ---------- bar tombol ----------
     fn waktu(&mut self, q: Kotak, a: f32) {
-        // Garis waktu: digeser atau diklik untuk lompat.
         let p = self.posisi();
         let g = gaya(13.0, 700);
         let cy = q.y + q.h / 2.0;
@@ -2135,7 +2060,6 @@ impl App {
         self.k.bulat(q.dalam(-1.0 * s), r + 1.0, putih(1.0));
         self.k.ikon(if self.main { ikon::JEDA } else { ikon::PUTAR }, x + if self.main { 0.0 } else { 1.0 }, y, r * 1.15, gelap())
     }
-    /// Judul dan artis lagu yang jalan. Judulnya membuka album; artisnya membuka pilihan artis atau album.
     fn nama_kini(&mut self, j: (&str, Gaya, f32, f32), a: (&str, Gaya, f32, f32), x: f32, w: f32) {
         let bisa = !self.uri.is_empty() && self.d.iklan == 0;
         let (ij, ia) = (id("judul-kini"), id("artis-kini"));
@@ -2146,7 +2070,6 @@ impl App {
                 a.ke_album(&x)
             });
             if self.uri.contains(":track:") {
-                // Lagu yang jalan bisa diseret ke playlist di kiri.
                 let l = self.lagu_kini();
                 if let Some(e) = self.kena.last_mut() {
                     e.seret = Some(l)
@@ -2188,7 +2111,6 @@ impl App {
         let tengah = (q.w * 0.4).max(240.0);
         let kiri = (q.w - tengah) / 2.0;
         let cy = q.y + q.h / 2.0;
-        // Kiri: lagu.
         if ada {
             let c = kotak(q.x + 11.0, cy - 31.0, 62.0, 62.0);
             self.tekan(c, id("tmb"), "Open lyrics", |a| a.buka_lirik());
@@ -2203,7 +2125,6 @@ impl App {
             if let Some(b) = &self.cover_mini {
                 self.k.gambar(b, c, 13.0, t * if self.d.iklan > 0 { 0.4 } else { 1.0 })
             }
-            // Bar sempit: hati disembunyikan supaya judul terbaca; Liked Songs tetap ada di daftar tanda centang.
             let sempit = kiri < 300.0;
             let geser = if sempit { 36.0 } else { 0.0 };
             let w = kiri - 62.0 - 24.0 - 98.0 + geser;
@@ -2218,7 +2139,6 @@ impl App {
             }
             self.cek_kini(x + w1.max(w2) + 62.0 - geser, cy, id("Add to playlist"))
         }
-        // Tengah: tombol dan garis waktu.
         let cx = q.x + q.w / 2.0;
         let (ty, hidup) = (q.y + 28.0, if ada && self.d.iklan == 0 { 1.0 } else { 0.35 });
         let ulang = self.d.ulang;
@@ -2234,7 +2154,6 @@ impl App {
         if ada && self.len > 0.0 {
             self.waktu(kotak(q.x + kiri, q.y + 53.0, tengah, 24.0), 1.0)
         }
-        // Kanan.
         let mut x = q.kanan() - 32.0;
         let i = id("More");
         let b = kotak(x - 19.0, cy - 19.0, 38.0, 38.0);
@@ -2269,7 +2188,6 @@ impl App {
         self.tombol_ikon(ikon::PANEL, x - 80.0, cy, 19.0, 20.0, if p && !n { hijau() } else { putih(0.9) }, "Now playing view", move |a| a.atur_panel(!(p && !n), false));
         self.tombol_ikon(ikon::LIRIK, x - 120.0, cy, 19.0, 20.0, putih(if ada { 0.9 } else { 0.35 }), "Lyrics", |a| a.buka_lirik());
     }
-    /// Teks yang tidak muat bergeser dari kanan ke kiri, berhenti sebentar, lalu mengulang.
     fn jalan(&mut self, t: &str, g: Gaya, q: Kotak, c: Warna) {
         let w = self.k.lebar(t, g);
         if w <= q.w || self.st.tenang {
@@ -2278,7 +2196,6 @@ impl App {
         }
         let i = id(("jalan", t));
         let n = self.ke;
-        // Yang diingat kapan mulai bergesernya, jadi lajunya tetap berapa pun jumlah gambarnya.
         let kini = self.lahir().elapsed().as_secs_f32();
         let e = self.naik.entry(i).or_insert((kini + 2.2, n));
         e.1 = n;
@@ -2304,13 +2221,12 @@ impl App {
         })
     }
 
-    // ---------- layar lirik ----------
     pub fn diam(&self) -> bool {
         !self.rumah && self.wara.elapsed().as_millis() > 3500 && self.tarik.is_none() && self.opsi.is_none()
     }
     fn layar_lirik(&mut self, a: f32) {
         let (w, h) = (self.w, self.t);
-        let v = if self.letak == Letak::Kiri && w < h * 1.15 { Letak::Tengah } else { self.letak }; // jendela sempit: tata letak kiri tidak muat
+        let v = if self.letak == Letak::Kiri && w < h * 1.15 { Letak::Tengah } else { self.letak };
         let (s, cx, cy) = match v {
             Letak::Tengah => ((w * 0.72).min(h * 0.46), w / 2.0, h * 0.07 + (w * 0.72).min(h * 0.46) / 2.0),
             Letak::Kiri => ((w * 0.37).min(h * 0.6), w * 0.07 + (w * 0.37).min(h * 0.6) / 2.0, h * 0.46),
@@ -2347,7 +2263,6 @@ impl App {
         let (kena, bebas) = (std::mem::take(&mut l.kena), l.bebas.is_some());
         self.lirik = l;
         for (i, (b, t)) in kena.into_iter().enumerate() {
-            // Klik satu baris: lagunya lompat ke sana.
             self.catat_kena(b, id(("baris-lirik", i)), "", Some(Rc::new(move |a: &mut App| {
                 a.lirik.bebas = None;
                 a.ke_waktu(t)
@@ -2361,7 +2276,6 @@ impl App {
             self.k.bulat(b, 19.0, putih(0.92 + 0.08 * s));
             self.teks_tengah("Follow lyrics", g, b, gelap())
         }
-        // Bar mengambang, hilang sendiri kalau kursornya diam.
         let di = self.diam();
         let t = self.gerakkan(id("bar-l"), !di as u8 as f32, 9.0);
         if t < 0.02 {
@@ -2402,13 +2316,11 @@ impl App {
         *L.get_or_init(Instant::now)
     }
 
-    // ---------- lapisan paling atas ----------
     fn tombol_jendela(&mut self) {
         if self.penuh || self.diam() || TOMBOL_MAC {
             return;
         }
         for (i, (n, c)) in [("Minimize", "kecil"), (if self.besar { "Restore" } else { "Maximize" }, "besar"), ("Close", "tutup")].into_iter().enumerate() {
-            // Sejajar dengan foto profil. Daerah kliknya penuh sampai tepi layar, sorotnya bulat.
             let (x, y) = (self.w - 116.0 + i as f32 * 42.0, ATAS / 2.0);
             let q = kotak(x - 21.0, 0.0, if i == 2 { 53.0 } else { 42.0 }, ATAS);
             let s = self.tekan(q, id(("jdl", i)), n, move |_| jendela::tombol(c));
@@ -2417,7 +2329,6 @@ impl App {
             match i {
                 0 => self.k.garis((x - 5.5, y), (x + 5.5, y), c, 1.3),
                 1 if self.besar => {
-                    // Kotak belakang hanya tampak di atas dan di kanan kotak depan.
                     let blk = kotak(x - 2.5, y - 5.5, 8.0, 8.0);
                     self.k.potong(kotak(x - 4.0, y - 7.0, 12.0, 3.2), || self.k.bingkai(blk, 2.0, c, 1.3));
                     self.k.potong(kotak(x + 3.8, y - 3.8, 4.0, 8.0), || self.k.bingkai(blk, 2.0, c, 1.3));
@@ -2431,7 +2342,6 @@ impl App {
             }
         }
     }
-    /// Kotak kecil berikon kaca pembesar.
     pub fn kotak_cari(&mut self, c: Kotak, f: Fokus, kosong: &str) {
         self.catat_kena(c, isian_id(f), "", Some(Rc::new(|_| {})));
         self.k.bulat(c, c.h / 2.0, putih(0.11));
@@ -2439,7 +2349,6 @@ impl App {
         self.isian(kotak(c.x + 36.0, c.y, (c.w - 52.0).max(1.0), c.h), f, kosong, 14.0);
         self.k.ikon(ikon::CARI, c.x + 19.0, c.y + c.h / 2.0, 17.0, putih(0.9))
     }
-    /// Yang terakhir dicari, muncul waktu kotak carinya diklik dan masih kosong.
     fn baru_dicari_gambar(&mut self) {
         if self.fokus != Fokus::Cari || !self.cari.t.is_empty() || !self.rumah || self.d.putus || self.opsi.is_some() || self.dialog.is_some() {
             return;
@@ -2484,7 +2393,6 @@ impl App {
             self.opsi_gambar(&mut o);
             self.opsi = Some(o)
         }
-        // Lagu yang sedang diseret.
         if let Some(x) = self.seret.clone() {
             let (kx, ky) = self.kursor;
             let t = if x.a.is_empty() { x.n.clone() } else { format!("{} • {}", x.n, x.a) };
@@ -2504,7 +2412,6 @@ impl App {
                 let u = if f.is_some() { 74.0 } else { 0.0 };
                 let w = self.k.lebar(&t, g).min(self.w * 0.8);
                 let naik = if self.lkp.pilih.is_empty() || !self.rumah { 74.0 } else { 142.0 };
-                // Daftar centang sedang terbuka: di atas saja, supaya pilihannya tidak tertutup.
                 let y = if self.opsi.as_ref().is_some_and(|o| !o.ceklis.is_empty()) { 74.0 } else { self.t - BAR - naik };
                 let q = kotak((self.w - w - 40.0 - u) / 2.0, y, w + 40.0 + u, 46.0);
                 self.k.bayang(q, 23.0, 14.0, 0.3 * a);
@@ -2609,7 +2516,6 @@ impl App {
         let l = crate::lengkap::TOMBOL;
         let kolom = if self.w > 1000.0 { 3 } else { 2 };
         let baris = l.len().div_ceil(kolom);
-        // Jarak antarbarisnya merapat kalau jendelanya pendek.
         let jb = ((self.t - 150.0) / baris as f32).clamp(24.0, 38.0);
         let (lb, tg) = ((if kolom == 3 { 960.0f32 } else { 700.0 }).min(self.w - 32.0), 82.0 + baris as f32 * jb + 22.0);
         let penuh = kotak(0.0, 0.0, self.w, self.t);
@@ -2637,7 +2543,6 @@ impl App {
         let Some(d) = &self.dialog else { return };
         let judul = d.judul.clone();
         let isi = !d.isian.teks().trim().is_empty();
-        // Disalin dulu, karena menggambar juga mengubah keadaan aplikasi.
         let (mut kosong, mut tanya, mut rinci, mut lain) = (None, None, None, None);
         match &d.bentuk {
             Bentuk::Nama(k) => kosong = Some(*k),
@@ -2703,7 +2608,6 @@ impl App {
                 self.k.bulat(k, 15.0, putih(0.1));
                 self.k.bingkai(k, 15.0, putih(if self.fokus == Fokus::Ket { 0.5 } else { 0.16 }), 1.0);
                 self.isian_banyak(kotak(k.x + 16.0, k.y + 12.0, k.w - 32.0, k.h - 24.0), "Add an optional description", 15.0);
-                // Terbuka untuk umum atau tidak.
                 let b = kotak(q.x + 24.0, q.y + 290.0, 200.0, 42.0);
                 let s = self.tekan(b, id("publik"), if publik { "Anyone can find this playlist" } else { "Only you can find this playlist" }, |a| {
                     if let Some(Dialog { bentuk: Bentuk::Rincian(r), .. }) = &mut a.dialog {
@@ -2732,7 +2636,6 @@ impl App {
             self.teks_tengah(t, g, b, putih(1.0))
         }
     }
-    /// Keterangan kecil untuk tombol yang cuma bergambar.
     fn tip(&mut self) {
         let l = self.panas_sejak.elapsed().as_millis();
         if self.panas == 0 || self.tarik.is_some() || self.tekan.is_some() || self.seret.is_some() {
@@ -2761,11 +2664,8 @@ struct Baris {
     no: Option<usize>,
     antre: bool,
     kolom: bool,
-    /// Album: semua covernya sama, jadi tidak ditampilkan.
     polos: bool,
-    /// Lagu yang disarankan: ada tombol Add.
     tambah: bool,
-    /// Kolom tanggal masuk playlist, dan kolom berapa kali diputar.
     tgl: bool,
     putar: bool,
     dari: Option<(Isi, String)>,

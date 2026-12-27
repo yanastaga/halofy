@@ -8,14 +8,12 @@ fn ns(w: &winit::window::Window) -> Option<Retained<NSWindow>> {
     let RawWindowHandle::AppKit(h) = w.window_handle().ok()?.as_raw() else { return None };
     unsafe { h.ns_view.cast::<NSView>().as_ref() }.window()
 }
-/// Dengan bilah alat kosong, tiga tombol bulatnya turun sejajar dengan isi garis judul Halofy.
 pub fn rapikan_utama(w: &winit::window::Window) {
     if let (Some(n), Some(m)) = (ns(w), MainThreadMarker::new()) {
         n.setToolbar(Some(&NSToolbar::new(m)));
         n.setToolbarStyle(NSWindowToolbarStyle::Unified)
     }
 }
-/// Island ikut ke semua desktop, tapi tidak ke program yang memenuhi layar.
 pub fn rapikan_pulau(w: &winit::window::Window) {
     if let Some(n) = ns(w) {
         n.setLevel(NSStatusWindowLevel);
@@ -30,13 +28,11 @@ pub fn sembunyi() {
         NSApplication::sharedApplication(m).hide(None)
     }
 }
-/// Letak kursor dari kiri atas layar utama, dan apakah tombolnya sedang ditekan.
 pub fn tetikus() -> Option<(f32, f32, bool)> {
     let s = NSScreen::screens(MainThreadMarker::new()?).firstObject()?.frame();
     let p = NSEvent::mouseLocation();
     Some((p.x as f32, (s.size.height - p.y) as f32, NSEvent::pressedMouseButtons() != 0))
 }
-/// Tinggi bar menu di atas layar.
 pub fn bar_menu() -> f32 {
     let Some(s) = MainThreadMarker::new().and_then(|m| NSScreen::screens(m).firstObject()) else { return 24.0 };
     let (f, v) = (s.frame(), s.visibleFrame());

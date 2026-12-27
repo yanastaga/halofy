@@ -1,5 +1,4 @@
 // Tombol play, next, dan previous di keyboard atau headset, juga kotak lagu di layar kunci.
-// Linux lewat MPRIS (D-Bus), Mac lewat pusat Now Playing.
 use crate::data::Data;
 use crate::pusat::Pusat;
 use std::sync::Arc;
@@ -212,7 +211,6 @@ mod isi {
 }
 #[cfg(target_os = "macos")]
 use crate::mac::media as isi;
-/// Dipanggil dari utas jendela tiap ada kabar lagu.
 pub fn kabari(p: &Arc<Pusat>, d: &Data) {
     if !cfg!(feature = "uji") || std::env::var_os("HALO_UJI_MEDIA").is_some() {
         isi::kabari(p, d)

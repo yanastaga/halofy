@@ -11,13 +11,11 @@ pub fn siapkan() {
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
 }
 pub struct Aliran(IAudioClient, IAudioCaptureClient);
-/// None kalau programnya belum jalan.
 pub fn buka() -> Option<std::result::Result<Aliran, String>> {
     let p = if crate::soloist::nyala() { crate::soloist::pid() } else { jendela::spotify() }?;
     Some(sambung(p).map(|(c, t)| Aliran(c, t)).map_err(|e| e.to_string()))
 }
 impl Aliran {
-    /// Tambahkan suara baru ke ujung `x`. Hasilnya benar kalau memang ada yang baru.
     pub fn ambil(&mut self, x: &mut Vec<f32>) -> std::result::Result<bool, String> {
         let t = &self.1;
         let mut baru = false;
@@ -56,7 +54,6 @@ impl IActivateAudioInterfaceCompletionHandler_Impl for Siap_Impl {
         Ok(())
     }
 }
-/// Isi PROPVARIANT jenis VT_BLOB.
 #[repr(C)]
 struct Blob {
     vt: u16,
@@ -86,7 +83,6 @@ fn sambung(pid: u32) -> Result<(IAudioClient, IAudioCaptureClient)> {
         Ok((c, t))
     }
 }
-/// Suara Spotify dibisukan sekejap selama perpindahan playlist, dan selalu dinyalakan lagi saat nilainya dilepas.
 pub struct Senyap(Vec<ISimpleAudioVolume>);
 impl Senyap {
     pub fn baru() -> Self {

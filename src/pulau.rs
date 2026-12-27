@@ -17,7 +17,6 @@ const CH: f32 = 190.0;
 const KECIL: (f32, f32) = (152.0, 36.0);
 const BESAR: (f32, f32) = (372.0, 156.0);
 const ATAS: f32 = 10.0;
-/// Kepekatan kacanya: tembus sedikit, tapi tulisannya tetap terbaca di atas jendela putih.
 const KACA: f32 = 0.88;
 static NYALA: AtomicBool = AtomicBool::new(false);
 
@@ -55,7 +54,6 @@ pub struct Pulau {
     gagal: bool,
     letak: (i32, i32),
     cover: Option<(Arc<Vec<u8>>, Option<Bitmap>)>,
-    /// Isi kacanya: cover yang diburamkan. Yang lama ikut disimpan sebentar supaya pergantiannya memudar.
     kaca: Option<Bitmap>,
     kaca_lama: Option<Bitmap>,
     ganti: Instant,
@@ -75,7 +73,6 @@ pub struct Pulau {
     cek_akhir: Instant,
     alam: alam::Alam,
 }
-/// Warna batang nada: warna paling kuat di cover, dicerahkan supaya terlihat di atas kacanya.
 fn aksen(m: &Mentah) -> Warna {
     let (mut s, mut n) = ([0f32; 3], 0f32);
     for p in m.b.chunks_exact(4).step_by(7) {
@@ -93,7 +90,6 @@ fn aksen(m: &Mentah) -> Warna {
     Warna { r: f(s[0]), g: f(s[1]), b: f(s[2]), a: 1.0 }
 }
 
-/// Yang berbeda di tiap sistem: letak kursor di seluruh layar, dan ada tidaknya program yang memenuhi layar.
 #[cfg(target_os = "linux")]
 mod alam {
     use x11rb::connection::Connection;
@@ -102,7 +98,6 @@ mod alam {
     #[derive(Default)]
     pub struct Alam(Option<(RustConnection, u32, [u32; 3])>);
     impl Alam {
-        /// Wayland tidak mengizinkan program menentukan letak jendelanya.
         pub fn bisa() -> bool {
             std::env::var_os("WAYLAND_DISPLAY").is_none() && std::env::var_os("DISPLAY").is_some()
         }
@@ -126,7 +121,6 @@ mod alam {
             let isi = |w: u32, a: u32, t: AtomEnum| c.get_property(false, w, a, t, 0, 32).ok().and_then(|x| x.reply().ok()).and_then(|x| x.value32().map(|v| v.collect::<Vec<_>>())).unwrap_or_default();
             isi(*r, *aktif, AtomEnum::WINDOW).first().filter(|w| **w != 0).is_some_and(|w| isi(*w, *keadaan, AtomEnum::ATOM).contains(penuh))
         }
-        /// Panel di atas layar, supaya jamnya tidak tertutup.
         pub fn turun(&self) -> f32 {
             let d = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
             if ["GNOME", "Unity", "MATE", "XFCE", "Budgie", "Pantheon", "COSMIC"].iter().any(|n| d.contains(n)) { 28.0 } else { 0.0 }
@@ -144,11 +138,9 @@ mod alam {
         pub fn tetikus(&mut self, k: f32) -> Option<(f32, f32, bool)> {
             crate::mac::tetikus().map(|(x, y, t)| (x * k, y * k, t))
         }
-        /// Island tidak ikut ke ruang layar penuh, jadi tidak perlu diperiksa.
         pub fn layar_penuh(&mut self) -> bool {
             false
         }
-        /// Di bawah bar menu, supaya tidak tertutup lekukan kamera.
         pub fn turun(&self) -> f32 {
             (crate::mac::bar_menu() - 6.0).max(0.0)
         }
@@ -213,13 +205,11 @@ impl Pulau {
         (self.cover, self.kaca, self.kaca_lama) = (None, None, None);
         self.layar = None
     }
-    /// Jendelanya baru dibuat waktu island pertama kali dibutuhkan.
     fn siapkan(&mut self, el: &ActiveEventLoop, rak: &Rak) -> Result<(), String> {
         let m = el.primary_monitor().or_else(|| el.available_monitors().next()).ok_or("tidak ada layar")?;
         let (k, p, u) = (m.scale_factor() as f32, m.position(), m.size());
         let uk = PhysicalSize::new((CW * k).ceil() as u32, (CH * k).ceil() as u32);
         self.letak = (p.x + (u.width as i32 - uk.width as i32) / 2, p.y + (self.alam.turun() * k) as i32);
-        // Uji di laptop sendiri: di luar layar supaya tidak mengganggu yang sedang dikerjakan.
         #[cfg(all(feature = "uji", windows))]
         if std::env::var_os("HALO_UJI_TAMPAK").is_none() {
             self.letak.0 -= 9000
@@ -261,7 +251,6 @@ impl Pulau {
         Ok(())
     }
 
-    /// Letak pil sekarang: kiri, atas, lebar, tinggi, sudut.
     fn pil(&self) -> (f32, f32, f32, f32, f32) {
         let (e, s, o) = (self.mekar.x, self.muncul.x, self.sorot.x * (1.0 - self.mekar.x));
         let w = campur(campur(KECIL.0, BESAR.0, e) + o * 10.0, 60.0, (1.0 - s).clamp(0.0, 1.0));
@@ -291,7 +280,7 @@ impl Pulau {
         if self.mekar.ke == 0.0 {
             self.mekar.ke = 1.0;
             self.pergi = Instant::now();
-            return self.ditekan = true; // klik yang membuka ini tidak dihitung
+            return self.ditekan = true;
         }
         let c = match b {
             Tombol::Buka => return jendela::tampilkan(),
@@ -301,7 +290,6 @@ impl Pulau {
         };
         let _ = kunci(&self.p.tombol).send(c.into());
     }
-    /// Kejadian di jendela island. Benar kalau perlu segera digambar lagi.
     pub fn kejadian(&mut self, id: WindowId, e: &WindowEvent) -> bool {
         let Some(k) = self.layar.as_ref().filter(|l| l.0.id() == id).map(|l| l.1.k) else { return false };
         match e {
@@ -325,13 +313,11 @@ impl Pulau {
         }
     }
 
-    /// Kapan island boleh terlihat.
     fn boleh(&mut self) -> bool {
         let d = &self.d;
         if d.putus || d.status == "NONE" || d.title.is_empty() || !jendela::ada() {
             return false;
         }
-        // Dijeda lama: hilang sendiri, seperti di HP.
         if d.status == "PLAYING" {
             self.jeda = None
         } else if self.jeda.get_or_insert_with(Instant::now).elapsed().as_secs() > 60 && !self.di_atas {
@@ -341,10 +327,8 @@ impl Pulau {
             self.belakang = None;
             return false;
         }
-        // Tunggu sekejap supaya tidak berkedip saat cuma melewati jendela lain.
         self.belakang.get_or_insert_with(Instant::now).elapsed().as_millis() > 220 && !self.alam.layar_penuh()
     }
-    /// Satu putaran. Mengembalikan jeda sampai putaran berikutnya (ms).
     pub fn putar(&mut self, el: &ActiveEventLoop, rak: &Rak) -> u64 {
         if !NYALA.load(Relaxed) || self.gagal {
             return 1000;
@@ -392,10 +376,8 @@ impl Pulau {
             return 100;
         }
         self.gambar();
-        // Halus saat bergerak; selebihnya cukup mengikuti nada, dan hampir berhenti saat dijeda.
         if gerak { 12 } else if self.d.status == "PLAYING" || self.mekar.ke == 1.0 { 38 } else { 90 }
     }
-    /// Klik di luar pil harus sampai ke jendela di bawahnya, dan klik di mana pun di luarnya mengecilkan island yang sedang besar.
     fn periksa_kursor(&mut self) {
         let Some(k) = self.layar.as_ref().map(|l| l.1.k) else { return };
         let Some((x, y, turun)) = self.alam.tetikus(k) else { return };
@@ -420,7 +402,6 @@ impl Pulau {
     fn gambar(&mut self) {
         let (l, t, w, h, r) = self.pil();
         let Some((_, k)) = &self.layar else { return };
-        // Cover baru.
         let c = kunci(&self.p.kecil).clone();
         if let Some(b) = c.filter(|b| !self.cover.as_ref().is_some_and(|(l, _)| Arc::ptr_eq(l, b))) {
             if let Ok(m) = gambar::buka(&b, 160) {
@@ -432,12 +413,10 @@ impl Pulau {
         }
         let e = self.mekar.x;
         let main = self.d.status == "PLAYING";
-        // Tampilannya sama di tema gelap maupun terang.
         let tema = atur_terang(false);
         k.mulai();
         k.kosongkan();
         k.pudar.set(self.muncul.x.clamp(0.0, 1.0));
-        // Bayangan tipis, lalu pilnya.
         for i in 1..=4 {
             let j = i as f32 * 1.6;
             k.bulat(kotak(l - j, t - j + 2.0, w + j * 2.0, h + j * 2.0), r + j, warna(0, 0, 0, 0.07))
@@ -456,11 +435,9 @@ impl Pulau {
             }
             _ => k.bulat(q, r, Warna { r: 0.1, g: 0.09, b: 0.13, a: KACA }),
         }
-        // Pantulan: terang di atas, bening di tengah, sedikit terang lagi di bawah.
         k.bulat_gradasi(q, r, (l, t), (l + w * 0.16, t + h), &[(0.0, asli(0.22)), (0.3, asli(0.05)), (0.6, asli(0.0)), (1.0, asli(0.06))]);
         k.tepi(q, r, 1.15);
 
-        // Cover: kecil di kiri, membesar saat mekar.
         let s = campur(24.0, 62.0, e);
         let q = kotak(l + campur(8.0, 20.0, e), t + campur((KECIL.1 - 24.0) / 2.0 + self.sorot.x * 1.5, 20.0, e), s, s);
         let sudut = campur(7.0, 14.0, e);
@@ -469,7 +446,6 @@ impl Pulau {
             None => k.bulat(q, sudut, asli(0.14)),
         }
 
-        // Batang nada.
         let (tb, jr, tg) = (campur(2.8, 3.4, e), campur(4.9, 6.0, e), campur(17.0, 26.0, e));
         let (kanan, tengah) = (l + w - campur(13.0, 24.0, e), t + campur(KECIL.1 / 2.0 + self.sorot.x * 1.5, 51.0, e));
         for (i, v) in suara::nada().iter().enumerate() {
@@ -478,7 +454,6 @@ impl Pulau {
             k.garis((x, tengah - v), (x, tengah + v), Warna { a: if main { 1.0 } else { 0.5 }, ..self.aksen }, tb)
         }
 
-        // Isi saat mekar.
         let a = ((e - 0.55) / 0.45).clamp(0.0, 1.0);
         if a > 0.0 {
             let (x, lebar) = (l + 96.0, w - 96.0 - 70.0);

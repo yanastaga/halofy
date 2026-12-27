@@ -1,5 +1,4 @@
-// Suara untuk batang nada. Linux: didengar dari keluaran suara lewat `parec` (ada di hampir semua distro). Kalau tidak ada, dan di Mac,
-// sistemnya tidak menyediakan cara tanpa izin merekam layar, jadi batangnya digerakkan irama buatan yang pelan selama lagunya jalan.
+// Suara untuk batang nada. Linux: didengar dari keluaran suara lewat `parec` (ada di hampir semua distro).
 use super::HZ;
 use std::time::Instant;
 #[cfg(target_os = "linux")]
@@ -38,7 +37,6 @@ fn asli() -> Option<Aliran> {
     });
     Some(Aliran::Asli(p, rx))
 }
-/// Selalu ada hasilnya; bentuknya sama dengan versi Windows, yang menunggu programnya jalan dulu.
 pub fn buka() -> Option<Result<Aliran, String>> {
     #[cfg(target_os = "linux")]
     if let Some(a) = asli() {
@@ -47,7 +45,6 @@ pub fn buka() -> Option<Result<Aliran, String>> {
     Some(Ok(Aliran::Buatan(Instant::now(), 0)))
 }
 impl Aliran {
-    /// Tambahkan suara baru ke ujung `x`. Hasilnya benar kalau memang ada yang baru.
     pub fn ambil(&mut self, x: &mut Vec<f32>) -> Result<bool, String> {
         match self {
             #[cfg(target_os = "linux")]
@@ -58,7 +55,7 @@ impl Aliran {
                     baru = true
                 }
                 if !baru && matches!(p.try_wait(), Ok(Some(_))) {
-                    *self = Aliran::Buatan(Instant::now(), 0) // tidak ada PulseAudio atau PipeWire
+                    *self = Aliran::Buatan(Instant::now(), 0)
                 }
                 Ok(baru)
             }
@@ -73,7 +70,6 @@ impl Aliran {
         }
     }
 }
-/// Beberapa nada yang mengeras dan memelan sendiri-sendiri.
 fn buatan(t: f64) -> f32 {
     [(72.0, 1.9, 0.5), (210.0, 1.3, 0.3), (640.0, 2.3, 0.2), (1900.0, 1.7, 0.14), (5400.0, 2.9, 0.08)]
         .iter()
@@ -93,7 +89,6 @@ impl Drop for Aliran {
         }
     }
 }
-/// Hanya dipakai aplikasi Spotify di Windows.
 pub struct Senyap;
 impl Senyap {
     pub fn baru() -> Self {

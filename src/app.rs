@@ -17,7 +17,6 @@ use std::time::{Duration, Instant};
 pub type Tugas = Box<dyn FnOnce(&mut App) + Send>;
 pub type Aksi = Rc<dyn Fn(&mut App)>;
 
-/// Lagu, album, playlist, artis, podcast, atau episode.
 #[derive(Clone, Default, Debug)]
 pub struct Item {
     pub u: String,
@@ -25,14 +24,11 @@ pub struct Item {
     pub a: String,
     pub g: String,
     pub m: String,
-    /// Nomor urut di playlist atau di antrean.
     pub p: Option<usize>,
     pub i: Option<usize>,
     pub q: bool,
     pub suka: bool,
-    /// Tanggal masuk playlist atau koleksi; cuma ada tanpa aplikasi Spotify.
     pub t: String,
-    /// Folder tempatnya di koleksi, dan sedalam apa.
     pub f: String,
     pub lap: usize,
 }
@@ -79,13 +75,11 @@ pub fn butir(v: &Value) -> Vec<Isi> {
 pub fn buatan_spotify(x: &Item) -> bool {
     x.u.starts_with("spotify:playlist:37i9dQZ")
 }
-/// Isi rekomendasi: tanpa playlist buatan Spotify.
 fn saran(v: &Value) -> Vec<Isi> {
     let mut l = butir(v);
     l.retain(|x| !buatan_spotify(x));
     l
 }
-/// Angka dengan koma per ribuan.
 pub fn ringkas(n: u64) -> String {
     let s = n.to_string();
     s.bytes().enumerate().flat_map(|(i, b)| (i > 0 && (s.len() - i) % 3 == 0).then_some(',').into_iter().chain(Some(b as char))).collect()
@@ -111,7 +105,6 @@ pub fn tanggal(s: &str) -> String {
         _ => String::new(),
     }
 }
-/// Buang tanda HTML dari keterangan.
 pub fn polos(t: &str) -> String {
     polos_utuh(t).trim().into()
 }
@@ -131,7 +124,6 @@ pub fn polos_utuh(t: &str) -> String {
     o
 }
 
-/// Posisi gulir yang bergerak halus.
 #[derive(Clone, Copy, Default)]
 pub struct Gulir {
     pub y: f32,
@@ -142,7 +134,6 @@ impl Gulir {
     pub fn geser(&mut self, d: f32) {
         self.ke = (self.ke + d).clamp(0.0, self.maks.max(0.0))
     }
-    /// Benar kalau masih bergerak.
     pub fn langkah(&mut self, dt: f32) -> bool {
         self.ke = self.ke.clamp(0.0, self.maks.max(0.0));
         self.y += (self.ke - self.y) * (1.0 - (-dt * 17.0).exp());
@@ -192,18 +183,13 @@ pub struct Halaman {
     pub jumlah: usize,
     pub sudah: usize,
     pub sibuk: bool,
-    /// Berubah lagi sementara isinya masih diambil, jadi diambil sekali lagi sesudahnya.
     pub ulang: bool,
-    /// Isi baru yang belum lengkap. Daftar lama tetap tampil sampai yang baru sepanjang itu, supaya gulirannya tidak melompat.
     pub segar: Option<Vec<Isi>>,
-    /// Barusan gagal: jangan dicoba lagi sebelum ini.
     pub jeda: Option<Instant>,
     pub punya: bool,
     pub publik: bool,
-    /// Urutan tampilan (lihat fitur::URUTAN); isi aslinya tidak berubah.
     pub urut: u8,
     pub turun: bool,
-    /// Bertambah tiap isi atau urutannya berubah.
     pub versi: u32,
     pub suka: bool,
     pub simpan: bool,
@@ -214,19 +200,14 @@ pub struct Halaman {
     pub jenis: String,
     pub q: String,
     pub warna: Option<[f32; 3]>,
-    /// Pembuat albumnya, supaya namanya bisa diklik.
     pub artis: Vec<Isi>,
-    /// Lagu yang disarankan untuk playlist sendiri. None = belum diminta.
     pub saran: Option<Vec<Isi>>,
     pub saran_ke: usize,
     pub saran_sibuk: bool,
-    /// Keterangan yang ada tautannya, sudah dipecah.
     pub ket_link: Vec<(String, Option<String>)>,
-    /// Semua rilisan artisnya, jenis yang ditampilkan (0 semua, 1 album, 2 single dan EP), dan susunan terakhirnya.
     pub disko: Vec<Isi>,
     pub disko_j: u8,
     pub disko_k: (u8, usize),
-    /// Lagu yang disukai dari artis ini.
     pub suka_artis: Vec<Isi>,
 }
 
@@ -242,7 +223,6 @@ impl Isian {
         let t: Vec<char> = t.chars().collect();
         Isian { k: t.len(), s: 0, t, panjang: false }
     }
-    /// Untuk keterangan playlist: boleh sampai 300 huruf.
     pub fn panjang(self) -> Self {
         Isian { panjang: true, s: self.k, ..self }
     }
@@ -292,10 +272,8 @@ pub enum Fokus {
     Nama,
     Ket,
     Saring,
-    /// Kotak cari di menu "Add to playlist" dan di kolom koleksi.
     Menu,
     Sisi,
-    /// Kotak cari di halaman Settings.
     Atur,
 }
 pub struct Dialog {
@@ -311,9 +289,7 @@ pub struct Pilih {
     pub judul: bool,
     pub tetap: bool,
     pub aksi: Option<Aksi>,
-    /// Sudah ada atau belum, untuk daftar yang dicentang.
     pub centang: Option<bool>,
-    /// Gambar kecil di depannya.
     pub x: Option<Isi>,
 }
 pub fn pilihan(t: impl Into<String>, f: impl Fn(&mut App) + 'static) -> Pilih {
@@ -325,15 +301,12 @@ pub fn judul(t: impl Into<String>) -> Pilih {
 pub struct Opsi {
     pub x: f32,
     pub y: f32,
-    /// Tinggi tombol asalnya, supaya menu bisa muncul di atasnya kalau tidak muat di bawah.
     pub tt: f32,
     pub kanan: bool,
     pub isi: Vec<Pilih>,
     pub orang: bool,
     pub pemilik: u64,
-    /// Playlist yang keterangannya masih ditunggu.
     pub untuk: String,
-    /// Lagu yang sedang dipilihkan playlistnya, dan ada kotak carinya atau tidak.
     pub ceklis: Vec<Isi>,
     pub cari: bool,
     pub g: Gulir,
@@ -352,7 +325,7 @@ pub struct Rinci {
     pub d: f64,
     pub e: bool,
     pub m: String,
-    /// Berapa kali diputar, tanggal terbit, dan jenis rilisannya.
+    pub p: String,
     pub n: u64,
     pub r: String,
     pub j: String,
@@ -365,7 +338,6 @@ pub struct Beranda {
     pub radio: Vec<Isi>,
     pub podcast: Vec<Isi>,
 }
-/// Keterangan lagu yang jalan, untuk panel kanan.
 #[derive(Default)]
 pub struct Info {
     pub u: String,
@@ -407,7 +379,6 @@ pub struct App {
     pub nanti: Vec<(Instant, Tugas)>,
     pub w: f32,
     pub t: f32,
-    // masukan
     pub kena: Vec<Kena>,
     pub batas: Kotak,
     pub kursor: (f32, f32),
@@ -433,7 +404,6 @@ pub struct App {
     pub dt_asli: f32,
     pub terakhir: Instant,
     pub wara: Instant,
-    // lagu yang jalan
     pub d: Data,
     pub len: f64,
     dasar: f64,
@@ -442,9 +412,7 @@ pub struct App {
     pub geser: Option<f64>,
     lompat: i64,
     pub kunci_lagu: String,
-    /// Lagu yang penggantinya sudah disiapkan menjelang habis.
     lanjut_siap: String,
-    /// Untuk memeriksa kecepatan: lagunya, lalu di milidetik ke berapa lirik dan cover tajamnya siap.
     pub siap: (String, Option<i64>, Option<i64>),
     cover_id: i64,
     pub uri: String,
@@ -456,31 +424,23 @@ pub struct App {
     pub ket: String,
     pub cover: Option<Bitmap>,
     pub cover_lama: Option<Bitmap>,
-    /// Versi kecilnya, untuk bar bawah.
     pub cover_mini: Option<Bitmap>,
     pub cover_sejak: Instant,
-    /// Cover yang sudah terpasang untuk lagu ini.
     cover_punya: i64,
     pub latar: Option<LatarLayar>,
     pub latar_lama: Option<LatarLayar>,
     pub latar_sejak: Instant,
-    /// Kata di cuplikan panel kanan sedang terisi, jadi beranda digambar lebih sering.
     pub mengisi: bool,
     pub tinggi_cuplik: f32,
     pub gerak_cuplik: bool,
-    /// Kotak liriknya sedang meninggi atau memendek, jadi isi di bawahnya ikut bergeser.
     pub gerak_tinggi: bool,
-    /// Letak panel dan kotak liriknya, kalau kotak itu boleh digambar sendiri tanpa seluruh layar.
     pub petak: Option<(Kotak, Kotak)>,
-    /// Judul panjang di bar bawah yang sedang bergeser.
     pub judul_jalan: Vec<(String, crate::kanvas::Gaya, Kotak, crate::kanvas::Warna)>,
     pub kapan_penuh: Instant,
     pub tadi_sebagian: bool,
-    /// Latar yang sudah jadi (kecil), ukurannya, dan kapan dibuat.
     pub alas: Option<(Kecil, (f32, f32), Instant)>,
     pub volume: f32,
     kirim_v: Option<Instant>,
-    // halaman
     pub rumah: bool,
     pub masuk: f32,
     pub letak: Letak,
@@ -518,8 +478,6 @@ pub struct App {
     pub besar: bool,
     pub penuh: bool,
     pub ikon: Option<Bitmap>,
-    // pengaturan
-    /// Playlist mana yang milik sendiri.
     pub milik: HashMap<String, bool>,
     #[allow(clippy::type_complexity)]
     pub lanjutan: Vec<(u32, Box<dyn FnOnce(&mut App, Value)>)>,
@@ -533,25 +491,20 @@ pub struct App {
     pub tidur_akhir: bool,
     pub tidur_no: u32,
     pub laju: f64,
-    /// Bertambah tiap akunnya ganti; hasil tugas dari akun sebelumnya dibuang.
     angkatan: Arc<AtomicU32>,
-    /// Nomor permintaan terakhir untuk akun, volume, dan lagu yang jalan. Yang lebih lama berhenti mengulang.
     no_akun: u32,
     no_volume: u32,
     no_kini: u32,
-    /// Lagu baru ganti: alamatnya baru ditanyakan sesudah ini, karena Spotify telat sedikit.
     kini_pada: Instant,
-    /// Suka yang masih dikirim, dan nomor perubahan terakhirnya.
     mengirim_suka: HashSet<String>,
     pub suka_versi: u32,
     pub lkp: crate::lengkap::Lengkap,
     pub st: crate::setara::Setara,
 }
 
-/// Artis yang mirip, menurut pencarian Spotify. Yang cuma mirip namanya dibuang.
 fn serupa(n: &str, l: Vec<Isi>) -> Vec<Isi> {
     if soloist::nyala() {
-        return vec![]; // Web API cuma mencari yang namanya sama
+        return vec![];
     }
     let k: Vec<String> = n.to_lowercase().split_whitespace().filter(|k| k.chars().count() > 3).map(String::from).collect();
     l.into_iter()
@@ -562,10 +515,7 @@ fn serupa(n: &str, l: Vec<Isi>) -> Vec<Isi> {
         .take(12)
         .collect()
 }
-/// Catatan di laptop yang isinya milik satu akun saja.
 const PER_AKUN: [&str; 3] = ["riwayat", "dicari", "artis"];
-/// Tukar catatan di setelan ke akun ini; punya akun sebelumnya disimpan sampai akun itu masuk lagi.
-/// None = masih akun yang sama. Some(benar) = catatannya memang ditukar.
 fn pasang_akun(s: &mut Value, id: &str) -> Option<bool> {
     let lalu = teks(s, "akun");
     if lalu == id || id.is_empty() {
@@ -574,7 +524,7 @@ fn pasang_akun(s: &mut Value, id: &str) -> Option<bool> {
     s["akun"] = id.into();
     let mut lain = s["akun_lain"].as_object().cloned().unwrap_or_default();
     if lalu.is_empty() && !lain.contains_key(id) {
-        return Some(false); // baru pertama kali dicatat: catatan yang ada memang miliknya
+        return Some(false);
     }
     let milik: serde_json::Map<String, Value> = PER_AKUN.iter().map(|k| (k.to_string(), s[*k].take())).collect();
     if lain.len() >= 5 {
@@ -772,13 +722,11 @@ impl App {
             a.lirik.bersih();
         })
     }
-    /// Gambar yang melekat ke layar; dibuat lagi kalau layarnya dibuat ulang.
     fn siapkan_gambar(&mut self) {
         self.ikon = gambar::buka(include_bytes!("../ikon.png"), 96).ok().and_then(|m| self.k.jadikan(&m));
         self.pasang_latar(gambar::latar(&gambar::polos()));
     }
 
-    // ---------- tugas di belakang layar ----------
     pub fn kerja<T: Send + 'static>(&self, f: impl FnOnce() -> T + Send + 'static, lalu: impl FnOnce(&mut App, T) + Send + 'static) {
         let tx = self.kirim.clone();
         std::thread::spawn(move || {
@@ -790,7 +738,6 @@ impl App {
     pub fn tanya(&self, f: impl FnOnce() -> String + Send + 'static, lalu: impl FnOnce(&mut App, Value) + Send + 'static) {
         self.kerja(move || nilai(f()), lalu)
     }
-    /// Seperti `tanya`, tapi jawabannya dibuang kalau akunnya sudah ganti.
     pub fn tanya_akun(&self, f: impl FnOnce() -> String + Send + 'static, lalu: impl FnOnce(&mut App, Value) + Send + 'static) {
         let no = self.angkatan.load(Relaxed);
         self.tanya(f, move |a, v| {
@@ -802,14 +749,12 @@ impl App {
     pub fn tunda(&mut self, ms: u64, f: impl FnOnce(&mut App) + Send + 'static) {
         self.nanti.push((Instant::now() + Duration::from_millis(ms), Box::new(f)))
     }
-    /// Jalankan hasil tugas dan yang sudah waktunya. Benar kalau ada yang berubah.
     pub fn urus(&mut self) -> bool {
         let mut ada = false;
         while let Ok(f) = self.terima.try_recv() {
             f(self);
             ada = true
         }
-        // Antreannya bisa berubah di tengah lagu, jadi lagu berikutnya dipastikan siap sebelum yang ini habis.
         if soloist::nyala() && self.main && self.len > 0.0 && self.len - self.mentah() < 25_000.0 && self.lanjut_siap != self.kunci_lagu {
             self.lanjut_siap = self.kunci_lagu.clone();
             std::thread::spawn(soloist::siapkan_lanjut);
@@ -828,17 +773,15 @@ impl App {
             self.tanya(move || cari::rincian(&l.join(",")), move |a, v| {
                 a.merinci -= 1;
                 if salah(&v).is_some() {
-                    // Gagal: boleh diminta lagi sebentar kemudian.
                     return a.tunda(4000, move |a| a.diminta.retain(|u| !semua.contains(u)));
                 }
                 for (u, r) in v.as_object().into_iter().flatten().filter(|x| x.1.is_object()) {
-                    a.rinci.insert(u.clone(), Rinci { g: teks(r, "g"), d: r["d"].as_f64().unwrap_or(0.0), e: r["e"] == true, m: teks(r, "m"), n: r["n"].as_u64().unwrap_or(0), r: teks(r, "r"), j: teks(r, "j") });
+                    a.rinci.insert(u.clone(), Rinci { g: teks(r, "g"), d: r["d"].as_f64().unwrap_or(0.0), e: r["e"] == true, m: teks(r, "m"), n: r["n"].as_u64().unwrap_or(0), r: teks(r, "r"), p: teks(r, "p"), j: teks(r, "j") });
                 }
             })
         }
         ada
     }
-    /// Minta keterangan album (tahun dan jenisnya) walaupun gambarnya sudah ada.
     pub fn minta(&mut self, l: &[Isi]) {
         for x in l {
             if !self.rinci.contains_key(&x.u) && self.diminta.insert(x.u.clone()) {
@@ -846,7 +789,6 @@ impl App {
             }
         }
     }
-    /// Gambar dan durasi menyusul untuk daftar yang datang tanpa keduanya.
     pub fn rinci(&mut self, x: &Item) -> Rinci {
         if let Some(r) = self.rinci.get(&x.u) {
             let mut r = r.clone();
@@ -878,7 +820,6 @@ impl App {
         }
     }
 
-    // ---------- lagu yang jalan ----------
     pub fn mentah(&self) -> f64 {
         if self.main && !self.d.muat {
             self.dasar + self.t0.elapsed().as_secs_f64() * 1000.0 * self.laju
@@ -886,7 +827,6 @@ impl App {
             self.dasar
         }
     }
-    /// Podcast bisa diputar lebih cepat atau lebih pelan.
     pub fn ganti_laju(&mut self, v: f64) {
         (self.dasar, self.t0) = (self.mentah(), Instant::now());
         self.laju = v;
@@ -899,7 +839,6 @@ impl App {
         !self.kunci_lagu.is_empty()
     }
     pub fn suruh(&self, c: &str) {
-        // Saat diuji cukup dicatat, supaya lagu yang sedang didengar tidak terganggu.
         #[cfg(feature = "uji")]
         if !crate::fitur::tiruan() {
             return println!("suruh {c}");
@@ -922,7 +861,6 @@ impl App {
         self.suruh(&format!("seek {}", ms as i64));
         self.tunda(1600, |a| a.samakan())
     }
-    /// Cocokkan jam dengan kabar terakhir dari Spotify. Sesudah lompat, kabar lama diabaikan sebentar.
     fn samakan(&mut self) {
         let d = &self.d;
         if d.at < self.lompat && kini() - self.lompat < 1500 {
@@ -974,7 +912,6 @@ impl App {
             return;
         }
         let k = format!("{} - {}{}", d.artist, d.title, if d.iklan > 0 { format!(" #{}", d.iklan) } else { String::new() });
-        // Judul sama tapi albumnya lain: versi lain dari lagunya, jadi alamatnya juga lain.
         let versi = k == self.kunci_lagu && d.album != self.d.album;
         self.d = d;
         self.len = self.d.end.max(0) as f64;
@@ -1057,7 +994,6 @@ impl App {
                     a.lirik.isi(lirikan::urai(&format!("[00:00.00] {}", a.d.title), &Value::Null))
                 }
                 if s == "error" && n < 5 {
-                    // Sinyal yang tersendat biasanya pulih sebentar lagi.
                     a.tunda([1500, 3000, 8000, 15_000, 30_000][n as usize], move |a| {
                         if a.kunci_lagu == k {
                             a.muat_lirik(n + 1)
@@ -1089,7 +1025,6 @@ impl App {
         let Some(b) = kunci(&self.p.kecil).clone() else { return self.cover_id = 0 };
         let (id, d) = (self.cover_id, self.d.clone());
         let b2 = b.clone();
-        // Cover dari Spotify sudah 640 titik, jadi langsung dipasang; ukuran aslinya menyusul tanpa terasa.
         let langsung = soloist::nyala();
         if langsung {
             let b = b.clone();
@@ -1106,7 +1041,6 @@ impl App {
             if langsung {
                 return;
             }
-            // Versi kecil baru dipakai kalau versi besarnya belum juga datang.
             a.tunda(3000, move |a| {
                 if a.cover_id == id && a.cover.as_ref().is_none_or(|_| a.cover_sejak.elapsed().as_millis() > 3100) {
                     a.pasang_cover(&m)
@@ -1115,7 +1049,6 @@ impl App {
         });
         self.kerja(move || gambar::cover_besar(&d, &b), move |a, m| {
             if let Some(m) = m.filter(|_| a.cover_id == id) {
-                // Gambarnya sama, cuma lebih tajam: diganti tanpa memudar.
                 let sama = std::mem::replace(&mut a.cover_punya, id) == id;
                 let (lama, sejak) = (a.cover_lama.clone(), a.cover_sejak);
                 a.pasang_cover(&m);
@@ -1126,7 +1059,6 @@ impl App {
         })
     }
 
-    /// Alamat lagu yang jalan, sudah disukai atau belum, dan dari playlist mana.
     pub fn kini_tunda(&mut self, ms: u64) {
         self.no_kini += 1;
         self.kini_ke(ms, self.no_kini, 0)
@@ -1146,13 +1078,11 @@ impl App {
                     return;
                 }
                 if salah(&v).is_some() || v["u"].is_null() {
-                    // Lagu dari berkas sendiri memang tidak punya alamat, jadi tidak ditanyakan selamanya.
                     if n < 8 {
                         a.kini_ke(2500 + n * 1500, no, n + 1)
                     }
                     return;
                 }
-                // Spotify masih menyebut lagu sebelumnya.
                 if n < 2 && !teks(&v, "n").is_empty() && teks(&v, "n") != a.d.title && a.uri != teks(&v, "u") {
                     return a.kini_ke(900, no, n + 1);
                 }
@@ -1227,11 +1157,10 @@ impl App {
                     a.info.cerita = polos(v["d"].as_str().unwrap_or(""))
                 }
             });
-            // Playlist buatan Spotify tidak muncul di pencarian Web API, jadi tidak perlu ditanyakan.
             if soloist::nyala() {
                 return;
             }
-            a.tanya(move || cari::cari(&n, "playlist"), move |a, v| {
+            a.tanya(move || cari::cari(&n, "playlist", 0), move |a, v| {
                 if a.uri == u2 {
                     a.info.mirip = butir(&v["playlist"]).into_iter().filter(|x| x.a == "Spotify").take(4).collect()
                 }
@@ -1266,12 +1195,10 @@ impl App {
         }
     }
 
-    // ---------- riwayat: dicatat sendiri di laptop, karena riwayat Spotify tidak bisa dibaca ----------
     pub fn riwayat(&self) -> Vec<Isi> {
         butir(&self.setelan["riwayat"])
     }
     pub fn catat(&mut self, x: &Item) {
-        // Liked Songs selalu ada di pustaka, dan alamatnya beda di tiap mesin.
         if x.u.is_empty() || x.n.is_empty() || x.u == crate::web::SUKA {
             return;
         }
@@ -1303,7 +1230,6 @@ impl App {
             .collect()
     }
 
-    // ---------- memutar ----------
     pub fn putar(&mut self, x: &Item, id: u64, antre: bool, dari: Option<Isi>) {
         if self.sibuk.is_some() {
             return;
@@ -1312,7 +1238,6 @@ impl App {
         if self.h().k == K::Cari && self.rumah && !antre {
             self.catat_cari(x)
         }
-        // Playlist yang sama dengan yang sedang jalan cukup dilompati; playlist lain dipindah dulu supaya sesudahnya lanjut dari sana.
         let asal = dari.as_ref().filter(|d| soloist::nyala() || !self.ada_lagu() || d.n != self.dari).map_or(String::new(), |d| d.u.clone());
         let c = if !x.putaran() { Some(x.clone()) } else { dari.map(|d| (*d).clone()) };
         if let Some(c) = c {
@@ -1333,13 +1258,11 @@ impl App {
             a.sibuk = None;
             match salah(&v) {
                 Some(e) => a.kabari(e),
-                // Lagunya bisa sama tapi playlistnya lain; Windows tidak mengabarkan itu.
                 None => a.kini_tunda(1000),
             }
         })
     }
 
-    // ---------- akun dan pustaka ----------
     pub fn muat_akun(&mut self) {
         self.no_akun += 1;
         self.akun_ke(self.no_akun)
@@ -1368,7 +1291,6 @@ impl App {
             }
         })
     }
-    /// Keluar dari akun ini: semua catatannya di laptop dihapus.
     pub fn lupakan_akun(&mut self) {
         let id = teks(&self.setelan, "akun");
         for k in PER_AKUN {
@@ -1380,7 +1302,6 @@ impl App {
         self.setelan["akun"] = Value::Null;
         self.simpan_setelan()
     }
-    /// Akun atau mesin suaranya diganti: isi beranda dan koleksinya ikut ganti.
     pub fn mulai_lagi(&mut self) {
         self.angkatan.fetch_add(1, Relaxed);
         self.pustaka.clear();
@@ -1420,7 +1341,7 @@ impl App {
         let no = self.suka_versi;
         self.tanya_akun(cari::semua_suka, move |a, v| {
             if a.suka_versi != no || !a.mengirim_suka.is_empty() {
-                return a.tunda(900, |a| a.muat_suka()); // ada yang baru saja diklik, jadi daftar ini sudah usang
+                return a.tunda(900, |a| a.muat_suka());
             }
             if let Some(l) = v.as_array() {
                 a.disukai = l.iter().filter_map(|x| x.as_str().map(String::from)).collect();
@@ -1430,7 +1351,6 @@ impl App {
             }
         })
     }
-    /// Artis yang paling sering muncul di playlist sendiri; dihitung sekali sehari, dipakai untuk memilih mix.
     pub fn muat_beranda(&mut self) {
         if self.muat || self.d.putus {
             return;
@@ -1441,7 +1361,6 @@ impl App {
         let (angkatan, no) = (self.angkatan.clone(), self.angkatan.load(Relaxed));
         std::thread::spawn(move || {
             let basi = || angkatan.load(Relaxed) != no;
-            // Diperiksa lagi waktu dijalankan, karena akunnya bisa ganti sementara ini masih mengantre.
             let lapor = |f: Tugas| {
                 let _ = tx.send(Box::new(move |a: &mut App| {
                     if a.angkatan.load(Relaxed) == no {
@@ -1457,9 +1376,9 @@ impl App {
                 let m = if i < 18 && !web { "Starting Spotify...".into() } else { e };
                 lapor(Box::new(move |a| a.pesan_awal(&m)));
                 if web {
-                    break; // jatah permintaannya terbatas, jadi tidak dicoba terus-menerus
+                    break;
                 }
-                std::thread::sleep(Duration::from_millis(900)); // Spotify baru dibuka, butuh beberapa detik
+                std::thread::sleep(Duration::from_millis(900));
                 if basi() {
                     return;
                 }
@@ -1525,7 +1444,6 @@ impl App {
             h.pesan = t.into()
         }
     }
-    /// Jendela kembali dipakai: yang bisa berubah dari luar diperiksa lagi.
     pub fn kembali(&mut self) {
         self.muat_akun();
         self.muat_pustaka();
@@ -1536,7 +1454,6 @@ impl App {
         }
     }
 
-    // ---------- berpindah halaman ----------
     pub fn h(&mut self) -> &mut Halaman {
         &mut self.hal[self.di]
     }
@@ -1607,7 +1524,7 @@ impl App {
             self.rumah = true;
             if self.h().lagu.is_empty() && self.h().bagian.is_empty() && !self.h().sibuk {
                 let (id, x) = (self.h().id, self.h().x.clone());
-                self.isi_hal(id, x) // tadi gagal dimuat
+                self.isi_hal(id, x)
             }
             return;
         }
@@ -1683,7 +1600,7 @@ impl App {
             });
             return self.kerja(
                 move || {
-                    std::thread::scope(|s| ["track", "album", "artist"].map(|t| s.spawn(|| nilai(cari::cari(&n, t)))).map(|j| j.join().unwrap_or(Value::Null)))
+                    std::thread::scope(|s| ["track", "album", "artist"].map(|t| s.spawn(|| nilai(cari::cari(&n, t, 0)))).map(|j| j.join().unwrap_or(Value::Null)))
                 },
                 move |a, [l, b, d]| {
                     let Some(h) = a.cari_hal(id) else { return };
@@ -1710,12 +1627,11 @@ impl App {
         }
         self.lagi(id)
     }
-    /// Album lain dari artis yang sama, di bawah daftar lagunya.
     fn album_lain(&mut self, id: u64) {
         let Some(x) = self.cari_hal(id).and_then(|h| h.artis.first().cloned()) else { return };
         let n = x.n.clone();
         let n2 = n.clone();
-        self.tanya(move || cari::cari(&n2, "album"), move |a, v| {
+        self.tanya(move || cari::cari(&n2, "album", 0), move |a, v| {
             let Some(h) = a.cari_hal(id) else { return };
             let u = h.x.u.clone();
             h.bagian = bagian(&format!("More by {n}"), butir(&v["album"]).into_iter().filter(|y| y.u != u && y.a.split(", ").any(|a| a == n)).collect(), Rupa::Jajar).into_iter().collect();
@@ -1733,7 +1649,6 @@ impl App {
             }
         })
     }
-    /// Ambil 100 lagu berikutnya untuk halaman itu.
     pub fn lagi(&mut self, id: u64) {
         let Some(h) = self.cari_hal(id) else { return };
         if h.sibuk || h.sudah > 0 && h.sudah >= h.jumlah || h.jeda.is_some_and(|j| j > Instant::now()) {
@@ -1742,7 +1657,6 @@ impl App {
         let n = h.sudah;
         self.muat_lagu(id, n)
     }
-    /// Isi halaman itu mungkin berubah: ambil lagi dari awal.
     pub fn segarkan_hal(&mut self, id: u64) {
         let Some(h) = self.cari_hal(id) else { return };
         if h.sibuk {
@@ -1819,7 +1733,6 @@ impl App {
             } else {
                 "Nothing here yet.".into()
             };
-            // Gambar dan durasinya diminta sekaligus, jadi sudah siap waktu digulir.
             let l: Vec<Isi> = h.lagu.iter().skip(awal).cloned().collect();
             if awal == 0 && a.h().id == id {
                 a.lkp.pilih.clear()
@@ -1841,7 +1754,7 @@ impl App {
     }
     pub fn genre(&mut self, g: &'static str) {
         let id = self.pindah(Halaman { k: K::Genre, judul: g.into(), pesan: "Loading...".into(), ..Default::default() });
-        self.tanya(move || cari::cari(g, "playlist"), move |a, v| {
+        self.tanya(move || cari::cari(g, "playlist", 0), move |a, v| {
             let Some(h) = a.cari_hal(id) else { return };
             let l = saran(&v["playlist"]);
             h.pesan = salah(&v).unwrap_or(if l.is_empty() { "No results found.".into() } else { String::new() });
@@ -1850,7 +1763,6 @@ impl App {
     }
     pub fn cari_ubah(&mut self) {
         let t = self.cari.teks();
-        // Tautan Spotify yang ditempel di kotak cari langsung dibuka.
         if let Some(u) = crate::setara::tautan(&t) {
             self.cari = Isian::default();
             self.fokus = Fokus::Tidak;
@@ -1886,7 +1798,7 @@ impl App {
         h.q = q.clone();
         let (id, j) = (h.id, h.jenis.clone());
         let (q2, j2) = (q.clone(), j.clone());
-        self.tanya(move || cari::cari(&q2, &j2), move |a, v| {
+        self.tanya(move || cari::cari(&q2, &j2, 0), move |a, v| {
             let Some(h) = a.cari_hal(id) else { return };
             if h.q != q || h.jenis != j {
                 return;
@@ -1904,7 +1816,6 @@ impl App {
                     bagian(n, l, if daftar { Rupa::Daftar } else if satu { Rupa::Kotak } else { Rupa::Jajar })
                 })
                 .collect();
-            // Hasil teratas: yang namanya sama persis dengan yang diketik, atau lagu pertama.
             let l = |k: &str| butir(&v[k]);
             let k = q.to_lowercase();
             h.x = if satu {
@@ -1914,11 +1825,37 @@ impl App {
                 sama.or_else(|| l("lagu").into_iter().next()).or_else(|| l("artis").into_iter().next()).unwrap_or_default()
             };
             h.g = Gulir::default();
+            (h.sudah, h.jumlah) = if satu && soloist::nyala() && h.bagian.first().is_some_and(|b| b.l.len() > 15) { (20, 200) } else { (0, 0) };
             h.pesan = salah(&v).unwrap_or(if h.bagian.is_empty() { "No results found. Try a different search.".into() } else { String::new() })
         })
     }
 
-    // ---------- mengubah akun: suka, playlist, antrean ----------
+    pub fn cari_lagi(&mut self, id: u64) {
+        let Some(h) = self.cari_hal(id) else { return };
+        if h.sibuk || h.sudah == 0 || h.sudah >= h.jumlah {
+            return;
+        }
+        h.sibuk = true;
+        let (q, j, n) = (h.q.clone(), h.jenis.clone(), h.sudah);
+        let (q2, j2) = (q.clone(), j.clone());
+        self.tanya(move || cari::cari(&q2, &j2, n), move |a, v| {
+            let Some(h) = a.cari_hal(id) else { return };
+            h.sibuk = false;
+            if h.q != q || h.jenis != j || h.sudah != n {
+                return;
+            }
+            let baru: Vec<Isi> = ["lagu", "artis", "album", "playlist", "podcast", "episode"].iter().flat_map(|k| butir(&v[*k])).collect();
+            h.sudah = if baru.is_empty() { h.jumlah } else { n + 20 };
+            if let Some(b) = h.bagian.first_mut() {
+                for x in baru {
+                    if !b.l.iter().any(|y| y.u == x.u) {
+                        b.l.push(x)
+                    }
+                }
+            }
+        })
+    }
+
     pub fn atur(&mut self, a: &'static str, u: &str, l: &str, n: &str, i: usize, lalu: impl FnOnce(&mut App, Value) + Send + 'static) {
         let (u, l, n, x) = (u.to_string(), l.to_string(), n.to_string(), a);
         #[cfg(feature = "uji")]
@@ -1938,7 +1875,6 @@ impl App {
     /// Suka = masuk Liked Songs. Memasukkan ke playlist tidak sama dengan suka.
     pub fn sukai(&mut self, u: &str) {
         self.pasang_suka(u, !self.disukai.contains(u));
-        // Klik cepat berkali-kali: cukup satu yang dikirim, dan yang terakhir menyusul sesudahnya.
         if self.mengirim_suka.insert(u.into()) {
             self.kirim_suka(u.into())
         }
@@ -2038,13 +1974,11 @@ impl App {
     pub fn buka_dialog(&mut self, judul: &str, isi: &str, bentuk: Bentuk, f: impl Fn(&mut App, String) + 'static) {
         self.tutup_opsi();
         self.fokus = if matches!(bentuk, Bentuk::Tanya(..) | Bentuk::Ada(..)) { Fokus::Tidak } else { Fokus::Nama };
-        // Nama yang sudah ada tidak dipilih semua, supaya tidak terhapus tidak sengaja.
         let mut isian = Isian::baru(isi);
         isian.s = isian.k;
         self.dialog = Some(Dialog { judul: judul.into(), isian, aksi: Rc::new(f), bentuk })
     }
 
-    // ---------- menu ----------
     pub fn tutup_opsi(&mut self) -> bool {
         if self.fokus == Fokus::Menu {
             self.fokus = Fokus::Tidak
@@ -2065,7 +1999,6 @@ impl App {
             let y = y.clone();
             pilihan(t, move |a| f(a, &y))
         };
-        // Soloist cuma bisa menambah ke antrean, tidak bisa mengurutkan atau membuangnya.
         let web = soloist::nyala();
         if x.lagu() && !antre && !web {
             l.push(buat("Play next", |a, x| {
@@ -2104,7 +2037,6 @@ impl App {
                 })
             }
             if x.a.contains(", ") {
-                // Lebih dari satu artis: pilih dulu yang mana.
                 let mut p = buat("Go to artist", |a, x| {
                     a.isi_opsi(vec![judul("Loading...")]);
                     let Some(o) = &mut a.opsi else { return };
@@ -2268,7 +2200,6 @@ impl App {
             self.muat_info()
         }
     }
-    /// Tombol Esc: tutup yang paling atas dulu.
     pub fn mundur(&mut self) {
         if self.st.luncur.take().is_some() || self.st.besar.take().is_some() {
             return;
@@ -2334,17 +2265,13 @@ mod uji {
     #[test]
     fn catatan_per_akun() {
         let mut s = json!({"riwayat": ["a1"], "dicari": ["a2"], "tema": 1});
-        // Pertama kali: catatan yang sudah ada jadi milik akun ini.
         assert_eq!(pasang_akun(&mut s, "a"), Some(false));
         assert_eq!((pasang_akun(&mut s, "a"), &s["riwayat"]), (None, &json!(["a1"])));
-        // Akun lain mulai kosong, tapi setelan tampilannya tetap.
         assert_eq!(pasang_akun(&mut s, "b"), Some(true));
         assert!(s["riwayat"].is_null() && s["dicari"].is_null() && s["tema"] == 1);
         s["riwayat"] = json!(["b1"]);
-        // Kembali ke akun pertama: catatannya balik lagi.
         assert_eq!(pasang_akun(&mut s, "a"), Some(true));
         assert_eq!((&s["riwayat"], &s["dicari"], &s["akun_lain"]["b"]["riwayat"]), (&json!(["a1"]), &json!(["a2"]), &json!(["b1"])));
-        // Keluar dari akun a, lalu b masuk lagi.
         for k in PER_AKUN {
             s[k] = Value::Null
         }
@@ -2361,7 +2288,7 @@ mod uji {
             simpan(&f, t).unwrap();
             assert_eq!(std::fs::read_to_string(&f).unwrap(), t)
         }
-        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1); // berkas sementaranya tidak tertinggal
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
         std::fs::remove_dir_all(&d).unwrap()
     }
 }

@@ -44,7 +44,6 @@ fn huruf(s: &str) -> Option<VIRTUAL_KEY> {
         _ => return None,
     })
 }
-/// Hurufnya menurut susunan keyboard user; kalau bukan huruf Latin (misalnya Arab), menurut letak tombolnya.
 pub fn dari(e: &KeyEvent) -> VIRTUAL_KEY {
     match e.key_without_modifiers() {
         Key::Named(k) => bernama(k),
@@ -62,7 +61,6 @@ pub fn dari(e: &KeyEvent) -> VIRTUAL_KEY {
     })
     .unwrap_or(VIRTUAL_KEY(0))
 }
-/// Hanya untuk pengujian: tombol menurut namanya.
 #[cfg(feature = "uji")]
 pub fn menurut_nama(s: &str) -> VIRTUAL_KEY {
     match s {

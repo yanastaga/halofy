@@ -15,7 +15,6 @@ pub const BATANG: usize = 5;
 const NOL: AtomicU32 = AtomicU32::new(0);
 static NADA: [AtomicU32; BATANG] = [NOL; BATANG];
 static AKTIF: AtomicBool = AtomicBool::new(false);
-/// Untuk gambar suara di bar bawah: pita nada yang lebih rapat, dan bentuk gelombangnya.
 static BAR: AtomicBool = AtomicBool::new(false);
 pub const PITA: usize = 28;
 pub const GEL: usize = 96;
@@ -42,14 +41,11 @@ pub fn aktif_bar(y: bool) {
 fn perlu() -> bool {
     AKTIF.load(Relaxed) || BAR.load(Relaxed)
 }
-/// Isi untuk bar bawah dari potongan suara terakhir.
 fn isi_bar(x: &[f32], puncak: &mut [f32; PITA], keras: &mut f32, baru: bool) {
     let n = x.len();
     let m = if baru { urai(x) } else { vec![0.0; n / 2] };
-    // Pita yang jauh lebih pelan dari yang lain dianggap sepi, bukan ikut dibesarkan.
     let dasar = m.iter().chain(puncak.iter()).fold(HENING, |a, b| a.max(*b)) * 0.04;
     for i in 0..PITA {
-        // Dari 45 Hz sampai 12 kHz, jaraknya sama menurut telinga.
         let f = |i: usize| 45.0 * (12_000.0f32 / 45.0).powf(i as f32 / PITA as f32) * n as f32 / HZ as f32;
         let (a, b) = (f(i).floor().max(1.0) as usize, f(i + 1).ceil() as usize);
         let v = m[a.min(n / 2 - 1)..b.clamp(a + 1, n / 2)].iter().fold(0f32, |a, b| a.max(*b));
@@ -67,7 +63,6 @@ fn isi_bar(x: &[f32], puncak: &mut [f32; PITA], keras: &mut f32, baru: bool) {
     }
 }
 
-/// Tinggi tiap batang, 0 sampai 1.
 pub fn nada() -> [f32; BATANG] {
     #[cfg(feature = "uji")]
     if std::env::var("HALO_UJI_SUARA").is_ok_and(|x| x == "2") {
@@ -76,7 +71,6 @@ pub fn nada() -> [f32; BATANG] {
     }
     std::array::from_fn(|i| f32::from_bits(NADA[i].load(Relaxed)))
 }
-/// Suara cuma dibaca selama island terlihat.
 pub fn aktif(y: bool) {
     AKTIF.store(y, Relaxed)
 }
@@ -84,7 +78,6 @@ pub fn aktif(y: bool) {
 const HZ: usize = 44_100;
 const N: usize = 1024;
 
-/// Kekuatan tiap frekuensi (FFT biasa).
 fn urai(x: &[f32]) -> Vec<f32> {
     let n = x.len();
     let bit = n.trailing_zeros();
@@ -110,9 +103,7 @@ fn urai(x: &[f32]) -> Vec<f32> {
     }
     (0..n / 2).map(|i| re[i].hypot(im[i]) * 2.0 / n as f32).collect()
 }
-/// Suara sepelan ini dianggap hening. Dibuat kecil supaya batangnya tetap bergerak walau volume Spotify rendah.
 const HENING: f32 = 0.000_01;
-/// Batas nada tiap batang, dari bas sampai simbal.
 const BATAS: [f32; BATANG + 1] = [40.0, 130.0, 350.0, 1000.0, 3200.0, 10_000.0];
 fn dengar(t: &mut sumber::Aliran) -> Result<(), String> {
     let (mut x, mut puncak, mut diam) = (vec![0f32; 2 * N], [HENING; BATANG], 0u32);
@@ -137,7 +128,6 @@ fn dengar(t: &mut sumber::Aliran) -> Result<(), String> {
             puncak[i] = v.max(puncak[i] * 0.995).max(HENING);
             let v = (v / puncak[i]).powf(0.75);
             let l = f32::from_bits(NADA[i].load(Relaxed));
-            // Naik cepat, turun pelan. Kalau belum ada data baru, ditahan sebentar supaya tidak berkedip.
             let v = if v > l { l + (v - l) * 0.7 } else if diam > 0 && diam < 4 { l } else { l + (v - l) * 0.28 };
             NADA[i].store(v.to_bits(), Relaxed)
         }
@@ -174,7 +164,7 @@ mod tes {
             isi_bar(&x, &mut p, &mut k, true)
         }
         let v: Vec<f32> = PT.iter().map(|x| f32::from_bits(x.load(Relaxed))).collect();
-        assert!(v[11] > 0.9 && v[2] < 0.35 && v[26] < 0.35, "{v:?}"); // 440 Hz ada di pita ke-11
+        assert!(v[11] > 0.9 && v[2] < 0.35 && v[26] < 0.35, "{v:?}");
         for _ in 0..60 {
             isi_bar(&vec![0.0; 2048], &mut p, &mut k, false)
         }
