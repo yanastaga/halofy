@@ -983,6 +983,21 @@ pub fn atur(a: &str, u: &str, l: &str, n: &str, i: usize) -> String {
             Ok(ke) => susun(u, l, Some(i), ke),
             Err(_) => salah("This playlist just changed. Open it again first."),
         },
+        "pindahbanyak" if pl => isi_alamat(u, 11_000).and_then(|s| {
+            let p: Vec<usize> = n.split(',').filter_map(|x| x.parse().ok()).collect();
+            let l: Vec<&str> = l.split(',').collect();
+            if p.is_empty() || p.len() != l.len() || !p.is_sorted() || i > s.len() || p.iter().zip(&l).any(|(p, y)| s.get(*p).map(String::as_str) != Some(*y)) {
+                return Err(BERUBAH.into());
+            }
+            if soloist::nyala() {
+                web::pindah_banyak(u, &p, i)?
+            } else {
+                for (a, k, _) in web::langkah_pindah(&p, i, 1) {
+                    susun(u, &s[a], Some(a), k)?;
+                }
+            }
+            Ok("{}".into())
+        }),
         "antresemua" if sah(u) => alamat_lagu(u, 50).and_then(|s| {
             for x in &s {
                 ubah(&["queue", "add", x])?;

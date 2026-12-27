@@ -2101,12 +2101,12 @@ impl App {
         }
         if !antre && x.p.is_some() && self.h().punya {
             if x.p > Some(0) {
-                l.push(buat("Move to top", |a, x| a.urutkan(x.p.unwrap_or(0), 0)))
+                l.push(buat("Move to top", |a, x| a.urutkan(&[x.p.unwrap_or(0)], 0)))
             }
             if self.h().sudah >= self.h().jumlah && x.p < self.h().lagu.last().and_then(|y| y.p) {
                 l.push(buat("Move to bottom", |a, x| {
                     let n = a.h().lagu.last().and_then(|y| y.p).map_or(0, |p| p + 1);
-                    a.urutkan(x.p.unwrap_or(0), n)
+                    a.urutkan(&[x.p.unwrap_or(0)], n)
                 }))
             }
             l.push(buat("Remove from this playlist", |a, x| a.buang(x)))

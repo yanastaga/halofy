@@ -295,38 +295,52 @@ impl App {
         })
     }
 
-    pub fn urutkan(&mut self, dari: usize, ke: usize) {
-        if ke == dari || ke == dari + 1 || !self.h().punya {
+    pub fn urutkan(&mut self, dari: &[usize], ke: usize) {
+        let (Some(a), Some(b)) = (dari.first(), dari.last()) else { return };
+        let n = dari.len();
+        if b - a + 1 == n && (*a..=b + 1).contains(&ke) || !self.h().punya {
             return;
         }
         let h = self.h();
-        let Some(i) = h.lagu.iter().position(|x| x.p == Some(dari)) else { return };
-        let x = h.lagu.remove(i);
-        let j = h.lagu.iter().position(|y| y.p >= Some(ke)).unwrap_or(h.lagu.len());
-        h.lagu.insert(j, x.clone());
-        let akhir = if ke > dari { ke - 1 } else { ke };
-        for y in h.lagu.iter_mut() {
+        let (l, mut sisa): (Vec<Isi>, Vec<Isi>) = std::mem::take(&mut h.lagu).into_iter().partition(|x| x.p.is_some_and(|p| dari.contains(&p)));
+        let awal = ke - dari.iter().filter(|p| **p < ke).count();
+        let j = sisa.iter().position(|y| y.p >= Some(ke)).unwrap_or(sisa.len());
+        let nomor = |x: &Isi, q: usize| if x.p == Some(q) { x.clone() } else { Rc::new(Item { p: Some(q), ..(**x).clone() }) };
+        for y in sisa.iter_mut() {
             let Some(p) = y.p else { continue };
-            let q = if p == dari { akhir } else if p > dari && p <= akhir { p - 1 } else if p < dari && p >= akhir { p + 1 } else { p };
-            if q != p {
-                *y = Rc::new(Item { p: Some(q), ..(**y).clone() })
-            }
+            *y = nomor(y, p - dari.iter().filter(|d| **d < p).count() + if p >= ke { n } else { 0 })
         }
+        let baru: Vec<Isi> = l.iter().enumerate().map(|(i, x)| nomor(x, awal + i)).collect();
+        sisa.splice(j..j, baru.iter().cloned());
+        h.lagu = sisa;
         h.versi += 1;
         let (id, u) = (h.id, h.x.u.clone());
+        if n > 1 {
+            self.lkp.pilih = baru;
+            self.lkp.jangkar = None
+        }
+        let alamat = l.iter().map(|x| x.u.as_str()).collect::<Vec<_>>().join(",");
+        let p = dari.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(",");
         #[cfg(feature = "uji")]
         if !boleh_uji(&u) {
-            return println!("atur urutkan {u} {} {ke} {dari}", x.u);
+            return println!("atur urutkan {u} {alamat} {ke} {p}");
         }
-        let (l, n) = (x.u.clone(), ke.to_string());
+        let satu = (n == 1).then_some(*a);
         self.memindah += 1;
-        self.tanya(move || cari::atur("urutkan", &u, &l, &n, dari), move |a, v| {
-            a.memindah -= 1;
-            if let Some(e) = salah(&v) {
-                a.kabari(e);
-                a.segarkan_hal(id)
-            }
-        })
+        self.tanya(
+            move || match satu {
+                Some(d) => cari::atur("urutkan", &u, &alamat, &ke.to_string(), d),
+                None => cari::atur("pindahbanyak", &u, &alamat, &p, ke),
+            },
+            move |a, v| {
+                a.memindah -= 1;
+                if let Some(e) = salah(&v) {
+                    a.lepas_pilihan();
+                    a.kabari(e);
+                    a.segarkan_hal(id)
+                }
+            },
+        )
     }
     pub fn jatuhkan(&mut self, x: &Isi, kx: f32, ky: f32) -> bool {
         let Some(s) = self.sela.iter().find(|s| s.q.isi(kx, ky)).cloned() else { return false };
@@ -356,7 +370,11 @@ impl App {
         }
         let ke = s.l.get(n).and_then(|y| y.p).or_else(|| s.l.last().and_then(|y| y.p).map(|p| p + 1)).unwrap_or(0);
         match x.p.filter(|p| self.h().lagu.iter().any(|y| y.p == Some(*p) && y.u == x.u)) {
-            Some(p) if self.memindah == 0 => self.urutkan(p, ke),
+            Some(p) if self.memindah == 0 => {
+                let mut l: Vec<usize> = if self.terpilih(x) { self.pilihan_urut().iter().filter_map(|y| y.p).collect() } else { vec![p] };
+                l.sort();
+                self.urutkan(&l, ke)
+            }
             Some(_) => self.kabari("One moment, still moving the last song"),
             None => {
                 let (pl, n, x) = (self.h().x.clone(), self.h().judul.clone(), x.clone());

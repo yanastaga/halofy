@@ -485,6 +485,35 @@ pub fn susun(u: &str, l: &str, dari: Option<usize>, ke: usize) -> Result<String,
     };
     Ok("{}".into())
 }
+/// Pindahan (awal, tujuan, panjang) yang dijalankan berurutan supaya semua nomor di `p` berkumpul di depan `ke`.
+pub fn langkah_pindah(p: &[usize], ke: usize, maks: usize) -> Vec<(usize, usize, usize)> {
+    let mut blok: Vec<(usize, usize)> = vec![];
+    for &x in p {
+        match blok.last_mut() {
+            Some((a, n)) if *a + *n == x && x != ke && *n < maks => *n += 1,
+            _ => blok.push((x, 1)),
+        }
+    }
+    let (atas, bawah): (Vec<_>, Vec<_>) = blok.into_iter().partition(|b| b.0 < ke);
+    let (mut a, mut b) = (ke, ke);
+    let mut o = vec![];
+    for (i, n) in atas.into_iter().rev() {
+        o.push((i, a, n));
+        a -= n
+    }
+    for (i, n) in bawah {
+        o.push((i, b, n));
+        b += n
+    }
+    o.retain(|(i, k, n)| i != k && i + n != *k);
+    o
+}
+pub fn pindah_banyak(u: &str, p: &[usize], ke: usize) -> Result<(), String> {
+    for (i, k, n) in langkah_pindah(p, ke, 100) {
+        suruh("PUT", &format!("playlists/{}/items", nomor(u)), Some(json!({"range_start": i, "insert_before": k, "range_length": n})))?;
+    }
+    Ok(())
+}
 static VERSI: Mutex<Vec<(String, String, bool)>> = Mutex::new(vec![]);
 pub fn versi(u: &str) -> Option<(String, bool)> {
     kunci(&VERSI).iter().find(|x| x.0 == u).map(|x| (x.1.clone(), x.2))
@@ -668,6 +697,26 @@ mod tes {
         let mut h: Vec<String> = "ccd".chars().filter(|c| *c == 'd').map(String::from).collect();
         kembaran(&l, &[0, 1, 3]).into_iter().for_each(|(p, x)| h.insert(p, x));
         assert_eq!(h.concat(), "aada");
+    }
+    #[test]
+    fn pindah_banyak_benar() {
+        const N: usize = 9;
+        for pilih in 1u32..1 << N {
+            let p: Vec<usize> = (0..N).filter(|i| pilih >> i & 1 == 1).collect();
+            for ke in 0..=N {
+                let sisa = |a: std::ops::Range<usize>| a.filter(|i| !p.contains(i)).collect::<Vec<_>>();
+                let harap = [sisa(0..ke), p.clone(), sisa(ke..N)].concat();
+                for maks in [1, 2, 100] {
+                    let mut l: Vec<usize> = (0..N).collect();
+                    for (i, k, n) in langkah_pindah(&p, ke, maks) {
+                        let b: Vec<usize> = l.drain(i..i + n).collect();
+                        let k = if k > i { k - n } else { k };
+                        l.splice(k..k, b);
+                    }
+                    assert_eq!(l, harap, "{p:?} ke {ke} maks {maks}");
+                }
+            }
+        }
     }
     #[test]
     fn ep_bukan_album() {

@@ -2395,7 +2395,7 @@ impl App {
         }
         if let Some(x) = self.seret.clone() {
             let (kx, ky) = self.kursor;
-            let t = if x.a.is_empty() { x.n.clone() } else { format!("{} • {}", x.n, x.a) };
+            let t = if self.lkp.pilih.len() > 1 && self.terpilih(&x) { format!("{} songs", self.lkp.pilih.len()) } else if x.a.is_empty() { x.n.clone() } else { format!("{} • {}", x.n, x.a) };
             let w = self.k.lebar(&t, gaya(14.0, 700)).min(280.0);
             let q = kotak(kx + 12.0, ky + 10.0, w + 28.0, 34.0);
             self.k.bayang(q, 17.0, 10.0, 0.35);

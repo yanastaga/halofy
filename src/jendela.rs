@@ -516,7 +516,11 @@ impl Jendela {
             "klik" => {
                 self.gerak(n(1), n(2));
                 self.tekan();
-                self.masukan(|a| a.lepas_kiri(n(1), n(2)));
+                let c = b.contains(&"ctrl");
+                self.masukan(|a| {
+                    a.lkp.ctrl |= c;
+                    a.lepas_kiri(n(1), n(2))
+                });
             }
             "tekan" => {
                 self.gerak(n(1), n(2));
