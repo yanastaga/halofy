@@ -528,7 +528,7 @@ impl App {
         let mut l = vec![];
         if !ini {
             l.push(buat("Play".into(), |a, x| a.putar(x, 0, false, None)));
-            l.push(buat(format!("Go to {}", x.nama_jenis().to_lowercase()), |a, x| a.buka(x)))
+            l.push(buat(format!("Go to {}", if x.j() == "album" { "album".into() } else { x.nama_jenis().to_lowercase() }), |a, x| a.buka(x)))
         }
         let punya = self.punya(&x.u) == Some(true) && !x.suka;
         if ini && jenis != "artist" {

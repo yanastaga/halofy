@@ -115,6 +115,30 @@ fn gambar(v: &Value) -> &str {
     let w = |x: &Value| x["width"].as_u64().unwrap_or(640);
     l.iter().filter(|x| w(x) >= 200).min_by_key(|x| w(x)).or(l.first()).map_or("", |x| t(x, "url"))
 }
+static RILIS: Mutex<Option<HashMap<String, &'static str>>> = Mutex::new(None);
+pub fn rilis(u: &str) -> &'static str {
+    kunci(&RILIS).as_ref().and_then(|m| m.get(u).copied()).unwrap_or("Album")
+}
+pub fn ingat_rilis(u: &str, j: &str) {
+    let n = match j.to_ascii_lowercase().as_str() {
+        "ep" => "EP",
+        "single" => "Single",
+        "compilation" => "Compilation",
+        "album" => "Album",
+        _ => return,
+    };
+    kunci(&RILIS).get_or_insert_with(HashMap::new).insert(u.into(), n);
+}
+/// Spotify menandai EP sebagai "single", jadi dibedakan dari jumlah lagunya.
+fn jenis_rilis(j: &str, lagu: u64) -> &'static str {
+    match j {
+        "ep" => "EP",
+        "single" if lagu > 3 => "EP",
+        "single" => "Single",
+        "compilation" => "Compilation",
+        _ => "Album",
+    }
+}
 static KENAL: Mutex<Option<HashMap<String, Value>>> = Mutex::new(None);
 fn kenal(u: &str) -> Option<Value> {
     kunci(&KENAL).as_ref()?.get(u).cloned()
@@ -159,12 +183,10 @@ fn kenalkan(v: &Value) -> Value {
     }
     isi("genres", daftar(&v["genres"]).iter().filter_map(|x| x.as_str()).take(3).collect::<Vec<_>>().join(", ").into());
     let orang: Vec<Value> = daftar(&v["artists"]).iter().map(|a| json!({"uri": a["uri"], "name": a["name"]})).collect();
-    let tipe = match t(v, "album_type") {
-        "single" => "Single",
-        "compilation" => "Compilation",
-        _ if j == "album" => "Album",
-        _ => "",
-    };
+    let rilis = |v: &Value| if t(v, "album_type").is_empty() { "" } else { jenis_rilis(t(v, "album_type"), v["total_tracks"].as_u64().unwrap_or(0)) };
+    let tipe = if j == "album" { rilis(v) } else { "" };
+    ingat_rilis(u, tipe);
+    ingat_rilis(t(induk, "uri"), rilis(induk));
     json!({"uri": u, "type": tipe, "name": t(v, "name"), "image_url": g, "description": t(v, "description"), "contributors": orang, "metadata": m,
         "parent": if induk.is_object() { json!({"uri": induk["uri"], "name": induk["name"]}) } else { Value::Null }})
 }
@@ -650,6 +672,16 @@ mod tes {
         let mut h: Vec<String> = "ccd".chars().filter(|c| *c == 'd').map(String::from).collect();
         kembaran(&l, &[0, 1, 3]).into_iter().for_each(|(p, x)| h.insert(p, x));
         assert_eq!(h.concat(), "aada");
+    }
+    #[test]
+    fn ep_bukan_album() {
+        for (i, (j, n, harap)) in [("single", 6, "EP"), ("ep", 2, "EP"), ("single", 3, "Single"), ("album", 6, "Album"), ("compilation", 20, "Compilation")].into_iter().enumerate() {
+            let a = json!({"uri": format!("spotify:album:ep{i}"), "name": "R", "album_type": j, "total_tracks": n});
+            assert_eq!(rilis(t(&a, "uri")), "Album");
+            baris(&json!({"uri": "spotify:track:ep", "name": "L", "album": a}), None);
+            assert_eq!(rilis(t(&a, "uri")), harap);
+            assert_eq!(t(&kenalkan(&a), "type"), harap);
+        }
     }
     #[test]
     fn bentuk_sama() {

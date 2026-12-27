@@ -57,7 +57,7 @@ impl Item {
         match self.j() {
             "track" => "Song",
             "artist" => "Artist",
-            "album" => "Album",
+            "album" => crate::web::rilis(&self.u),
             "show" => "Podcast",
             "episode" => "Episode",
             "user" => "Folder",
@@ -1140,7 +1140,7 @@ impl App {
             let angka = |k: &str| m[k].as_str().and_then(|x| x.parse::<f64>().ok()).unwrap_or(0.0);
             let nada = teks(m, "key");
             let l = [
-                (if u.contains(":episode:") { "Podcast" } else { "Album" }, a.info.album.as_ref().map_or(String::new(), |x| x.n.clone())),
+                (a.info.album.as_ref().map_or("Album", |x| x.nama_jenis()), a.info.album.as_ref().map_or(String::new(), |x| x.n.clone())),
                 ("Released", tanggal(&teks(m, "release_date"))),
                 ("Plays", if angka("total_plays") > 0.0 { ringkas(angka("total_plays") as u64) } else { String::new() }),
                 ("Tempo", if angka("bpm") > 0.0 { format!("{} BPM", angka("bpm").round()) } else { String::new() }),
@@ -1393,7 +1393,9 @@ impl App {
             let l: Vec<String> = p["isi"].as_array().into_iter().flatten().map(|x| teks(x, "u")).collect();
             lapor(Box::new(move |a| {
                 a.pesan_awal("");
-                a.pasang_pustaka(&p)
+                a.pasang_pustaka(&p);
+                let l: Vec<Isi> = a.riwayat().into_iter().filter(|x| x.j() == "album").collect();
+                a.minta(&l)
             }));
             let kunci = l.join(",");
             let jam = kini() / 1000;

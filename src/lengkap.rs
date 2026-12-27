@@ -161,7 +161,6 @@ impl App {
         for p in pl.into_iter().filter(|p| q.is_empty() || p.n.to_lowercase().contains(&q)) {
             let (y, p2) = (l.clone(), p.clone());
             let mut x = pilihan(p.n.clone(), move |a| a.alih_ceklis(&y, &p2));
-            x.tetap = true;
             x.centang = Some(l.iter().all(|x| self.di_dalam(&p, x)));
             x.x = Some(p);
             m.push(x)
@@ -305,7 +304,7 @@ impl App {
                 l.extend(artis.iter().map(ke))
             }
             if let Some(x) = &al {
-                l.push(judul(if x.j() == "show" { "Podcast" } else { "Album" }));
+                l.push(judul(x.nama_jenis()));
                 l.push(ke(x))
             }
             match (&artis[..], &al) {

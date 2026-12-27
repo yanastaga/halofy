@@ -468,6 +468,9 @@ pub fn rincian(u: &str) -> String {
             .map(|e| {
                 let m = |k: &str| daftar(&e["metadata"]).iter().find(|m| t(m, "field") == k).map_or(Value::Null, |m| m["value"].clone());
                 let d = m("duration").as_str().and_then(|x| x.parse::<i64>().ok()).unwrap_or(0);
+                if t(e, "uri").contains(":album:") {
+                    web::ingat_rilis(t(e, "uri"), t(e, "type"))
+                }
                 (t(e, "uri").to_string(), json!({"g": gambar(t(e, "image_url")), "d": d, "e": m("content_ratings").to_string().contains("EXPLICIT"), "m": t(&e["parent"], "name"),
                     "n": m("total_plays").as_str().and_then(|x| x.parse::<u64>().ok()).unwrap_or(0), "r": m("release_date"), "p": m("progress"), "j": t(e, "type")}))
             })

@@ -8,7 +8,7 @@ const tgl=n=>new Date(Date.now()-n*864e5).toISOString().slice(0,10);
 const id=(p,i)=>(p+String(i)).padEnd(22,"x").slice(0,22);
 const im=i=>[{url:G[i%G.length],width:300,height:300}];
 const artis=i=>({uri:"spotify:artist:"+id("Ar",i),id:id("Ar",i),name:AR[i%9],type:"artist",images:im(9+i%9),genres:["indie"]});
-const album=i=>({uri:"spotify:album:"+id("Al",i%23),id:id("Al",i%23),name:AL[i%23],type:"album",images:im(i%23),artists:[artis(i%9)],release_date:i%5==4?tgl(i%23):(2010+i%14)+"-05-0"+(i%9+1),album_type:["album","single","album","ep"][i%4]});
+const album=i=>({uri:"spotify:album:"+id("Al",i%23),id:id("Al",i%23),name:AL[i%23],type:"album",images:im(i%23),artists:[artis(i%9)],release_date:i%5==4?tgl(i%23):(2010+i%14)+"-05-0"+(i%9+1),album_type:["album","single","album","single"][i%4],total_tracks:[10,1,12,6][i%4]});
 let lagu=i=>({uri:"spotify:track:"+id("Tr",i),id:id("Tr",i),name:TR[i%30],type:"track",duration_ms:180000+i*700,explicit:i%5==0,artists:[artis(i%9),artis((i+1)%9)],album:album(i)});
 const st={pl:{},suka:[...Array(130).keys()],log:[],ga:0};
 const plb=(k,n,d,own,l)=>st.pl[id("Pl",k)]={name:n,description:d,public:true,owner:own?"saya":"orang",l};

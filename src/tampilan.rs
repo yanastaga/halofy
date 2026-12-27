@@ -958,7 +958,7 @@ impl App {
         let y = x.clone();
         let lebar = self.tombol_putar(tx, q.y + 134.0, id("sorot-main"), move |a| a.putar(&y, id("sorot-main"), false, None));
         let y = x.clone();
-        let mut n = if x.j() == "album" { "View album" } else if x.j() == "artist" { "View artist" } else { "View playlist" };
+        let mut n = if x.nama_jenis() == "EP" { "View EP" } else if x.nama_jenis() == "Single" { "View single" } else if x.j() == "album" { "View album" } else if x.j() == "artist" { "View artist" } else { "View playlist" };
         if tx + lebar + 8.0 + self.k.lebar(n, gaya(15.0, 800)) + 36.0 > q.kanan() - 14.0 {
             n = "View"
         }
