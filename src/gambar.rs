@@ -471,19 +471,20 @@ pub fn buram(m: &Mentah, batas: f32) -> Mentah {
     }
     Mentah { w: N as u32, h: N as u32, b }
 }
-pub fn polos() -> Mentah {
-    const N: usize = 64;
-    let mut b = vec![];
+/// Latar selama belum ada lagu: hitam dan abu-abu, tanpa warna.
+pub fn latar_polos() -> Latar {
+    const N: usize = 96;
+    let abu = |v: f32| [v, v, v * 1.03];
+    let mut b = Vec::with_capacity(N * N * 4);
     for y in 0..N {
         for x in 0..N {
-            let mut k = [75.0, 42.0, 122.0];
-            for (cx, cy, r, w) in [(14.0, 16.0, 22.0, [224.0, 69.0, 127.0]), (53.0, 19.0, 20.0, [255.0, 159.0, 107.0]), (48.0, 53.0, 24.0, [61.0, 99.0, 201.0]), (13.0, 53.0, 18.0, [138.0, 63.0, 176.0f32])] {
-                if (x as f32 - cx).powi(2) + (y as f32 - cy).powi(2) < r * r {
-                    k = w
-                }
-            }
-            b.extend([k[2] as u8, k[1] as u8, k[0] as u8, 255])
+            let (x, y) = (x as f32 / N as f32, y as f32 / N as f32);
+            let sinar = |cx: f32, cy: f32, r: f32| (1.0 - ((x - cx).powi(2) + (y - cy).powi(2)).sqrt() / r).max(0.0).powi(2);
+            let k = abu(0.05 + 0.17 * sinar(0.26, 0.24, 0.62) + 0.1 * sinar(0.8, 0.72, 0.5));
+            b.extend([2, 1, 0].map(|c: usize| (k[c] * 255.0 + 0.5) as u8));
+            b.push(255)
         }
     }
-    Mentah { w: N as u32, h: N as u32, b }
+    let warna: Vec<[f32; 3]> = [0.27, 0.15, 0.035, 0.21, 0.06, 0.3].map(abu).to_vec();
+    Latar { buram: Mentah { w: N as u32, h: N as u32, b }, awan: warna.iter().map(awan).collect(), utama: warna[0], warna }
 }

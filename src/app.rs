@@ -728,7 +728,7 @@ impl App {
     }
     fn siapkan_gambar(&mut self) {
         self.ikon = gambar::buka(include_bytes!("../ikon.png"), 96).ok().and_then(|m| self.k.jadikan(&m));
-        self.pasang_latar(gambar::latar(&gambar::polos()));
+        self.pasang_latar(gambar::latar_polos());
     }
 
     pub fn kerja<T: Send + 'static>(&self, f: impl FnOnce() -> T + Send + 'static, lalu: impl FnOnce(&mut App, T) + Send + 'static) {
@@ -904,7 +904,7 @@ impl App {
                 self.info = Info::default();
                 self.antrean.clear();
                 self.hati = false;
-                self.pasang_latar(gambar::latar(&gambar::polos()))
+                self.pasang_latar(gambar::latar_polos())
             }
             self.rumah = true;
             if balik {

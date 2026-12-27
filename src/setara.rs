@@ -401,7 +401,7 @@ impl App {
         let Some((x, y)) = self.st.luncur.as_ref().map(|l| (l.x, l.y)) else { return };
         let q = kotak(x - 17.0, y - 17.0, 34.0, 34.0);
         self.k.bayang(q, 17.0, 8.0, 0.35);
-        self.k.bulat(q, 17.0, muka(46, 38, 57, 0.95));
+        self.k.bulat(q, 17.0, muka(42, 0.95));
         self.k.tepi(q, 17.0, 0.9);
         self.k.bulat(kotak(x - 2.0, y - 2.0, 4.0, 4.0), 2.0, putih(0.9));
         for a in [-1.0f32, 1.0] {
@@ -675,7 +675,7 @@ impl App {
         let q = kotak(q.x, q.y, q.w, q.h.min(self.t - q.y - 16.0));
         self.catat_kena(q, id("dialog"), "", None);
         self.k.bayang(q, 24.0, 30.0, 0.5);
-        self.k.bulat(q, 24.0, muka(37, 29, 46, 0.99));
+        self.k.bulat(q, 24.0, muka(33, 0.99));
         self.k.tepi(q, 24.0, 1.0);
         let c = kotak(q.x + 12.0, q.y + 12.0, q.w - 24.0, 50.0);
         self.catat_kena(c, isian_id(Fokus::Nama), "", Some(Rc::new(|_| {})));

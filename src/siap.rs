@@ -224,7 +224,7 @@ impl App {
         let q = kotak(((self.w - LEBAR) / 2.0).round(), ((self.t - tg) / 2.0).round(), LEBAR, tg);
         self.catat_kena(q, id("dialog"), "", None);
         self.k.bayang(q, 28.0, 30.0, 0.5);
-        self.k.bulat(q, 28.0, muka(37, 29, 46, 1.0));
+        self.k.bulat(q, 28.0, muka(33, 1.0));
         self.k.tepi(q, 28.0, 1.0);
         let d = kotak(q.x + 28.0, q.y + 24.0, q.w - 56.0, q.h - 48.0);
         let no = match s.l {

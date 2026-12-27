@@ -455,10 +455,7 @@ impl Lirikan {
                 let mut x = sisa.iter().position(|x| x.i == m).map(|j| sisa.remove(j)).unwrap_or_else(|| {
                     let s = match m {
                         Some(i) => susun_polos(k, &self.l[i], q.w, U),
-                        None => {
-                            let t = k.susun("♪", besar(U), q.w);
-                            Susunan { h: U * 1.27, hm: U * 1.27, u: U, l: vec![Huruf { x: 0.0, y: 0.0, t, j: None, latar: false }] }
-                        }
+                        None => Susunan { h: U * 1.27, hm: U * 1.27, u: U, l: vec![] },
                     };
                     Baring::baru(m, s)
                 });
@@ -650,6 +647,9 @@ fn lukis(k: &Kanvas, q: Kotak, b: &Baring, l: &[Baris], p: f64, n: f64) {
     let halus = b.bergerak(n);
     let x = q.x + q.w / 2.0 * (1.0 - s);
     k.pindah(Some(matriks(s, s, if halus { x } else { genap(k, x) }, q.y + y)));
+    if b.i.is_none() {
+        return k.ikon(crate::ikon::NADA, b.s.u * 0.4, b.s.h / 2.0, b.s.u * 1.15, putih(o));
+    }
     let l = b.i.and_then(|i| l.get(i));
     for h in &b.s.l {
         let a = o * if h.latar { 0.78 * latar.clamp(0.0, 1.0) } else { 1.0 };

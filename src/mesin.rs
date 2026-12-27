@@ -83,6 +83,7 @@ enum Aksara {
     Korea,
     Han,
     Emoji,
+    Nada,
 }
 fn aksara(c: char) -> Option<Aksara> {
     use Aksara::*;
@@ -95,6 +96,7 @@ fn aksara(c: char) -> Option<Aksara> {
         0x1100..=0x11FF | 0x3130..=0x318F | 0xAC00..=0xD7AF => Korea,
         0x3040..=0x30FF | 0x31F0..=0x31FF | 0xFF66..=0xFF9F => Jepang,
         0x2E80..=0x303F | 0x3100..=0x312F | 0x3200..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF | 0x20000..=0x3FFFF => Han,
+        0x2669..=0x266F => Nada,
         0x2600..=0x27BF | 0x2B00..=0x2BFF | 0x1F000..=0x1FAFF => Emoji,
         _ => Umum,
     })
@@ -111,6 +113,7 @@ fn berkas_huruf(a: Aksara) -> Vec<(String, u32)> {
         Aksara::Korea => "sans-serif:lang=ko",
         Aksara::Han => "sans-serif:lang=zh-cn",
         Aksara::Emoji => "emoji",
+        Aksara::Nada => "sans-serif:charset=266a",
     };
     let mut l = vec![];
     if let Ok(o) = std::process::Command::new("fc-match").args(["-f", "%{file}\n%{index}", pola]).output() {
@@ -135,6 +138,7 @@ fn berkas_huruf(a: Aksara) -> Vec<(String, u32)> {
         Aksara::Korea => &["AppleSDGothicNeo.ttc"],
         Aksara::Han => &["Hiragino Sans GB.ttc", "PingFang.ttc"],
         Aksara::Emoji => &["Apple Color Emoji.ttc"],
+        Aksara::Nada => &["Apple Symbols.ttf"],
     };
     l.iter().chain(&["Supplemental/Arial Unicode.ttf", "Helvetica.ttc"]).map(|f| (format!("/System/Library/Fonts/{f}"), 0)).collect()
 }
@@ -148,6 +152,7 @@ fn berkas_huruf(a: Aksara) -> Vec<(String, u32)> {
         Aksara::Korea => "malgun.ttf",
         Aksara::Han => "msyh.ttc",
         Aksara::Emoji => "seguiemj.ttf",
+        Aksara::Nada => "seguisym.ttf",
     };
     vec![(format!("C:/Windows/Fonts/{f}"), 0), ("C:/Windows/Fonts/segoeui.ttf".into(), 0)]
 }

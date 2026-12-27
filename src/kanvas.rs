@@ -60,8 +60,8 @@ pub fn hijau() -> Warna {
 pub fn merah() -> Warna {
     if terang() { warna(186, 32, 46, 1.0) } else { warna(255, 158, 158, 1.0) }
 }
-pub fn muka(r: u8, g: u8, b: u8, a: f32) -> Warna {
-    if terang() { warna(250, 247, 253, a) } else { warna(r, g, b, a) }
+pub fn muka(v: u8, a: f32) -> Warna {
+    if terang() { warna(250, 247, 253, a) } else { warna(v, v, v + 2, a) }
 }
 pub fn campur(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
@@ -120,7 +120,7 @@ impl Kanvas {
     }
     fn kaca_isi(&self, q: Kotak, r: f32) {
         let t = terang();
-        self.bulat(q, r, if t { asli(0.46) } else { warna(15, 11, 20, 0.4) });
+        self.bulat(q, r, if t { asli(0.46) } else { warna(12, 12, 14, 0.4) });
         let z = if t { 2.4 } else { 1.0 };
         self.bulat_gradasi(q, r, (q.x, q.y), (q.x + q.w * 0.45, q.y + q.h.min(900.0)), &[(0.0, asli(0.15 * z)), (0.26, asli(0.045 * z)), (0.55, asli(0.0)), (1.0, asli(0.025 * z))]);
         self.tepi(q, r, 1.0)

@@ -298,7 +298,7 @@ impl App {
                 tempel(m, b, kotak(-r, -r, r * 2.0, r * 2.0), a * 0.9)
             }
         };
-        self.k.isi_kecil(rt, warna(18, 12, 24, 1.0), |tempel| {
+        self.k.isi_kecil(rt, warna(14, 14, 15, 1.0), |tempel| {
             if let Some(l) = self.latar_lama.as_ref().filter(|_| a < 1.0) {
                 satu(tempel, l, 1.0)
             }
@@ -1566,7 +1566,7 @@ impl App {
         let b = kotak(q.x + (q.w - w) / 2.0, q.bawah() - 66.0, w, 50.0);
         self.catat_kena(b, id("pilihan"), "", None);
         self.k.bayang(b, 25.0, 18.0, 0.45);
-        self.k.bulat(b, 25.0, muka(46, 38, 57, 0.98));
+        self.k.bulat(b, 25.0, muka(42, 0.98));
         self.k.tepi(b, 25.0, 1.0);
         let cy = b.y + 25.0;
         self.k.tulis(&t, g, b.x + 22.0, cy - 10.0, lt + 2.0, putih(1.0));
@@ -1773,7 +1773,7 @@ impl App {
 
     fn panel_gambar(&mut self, q: Kotak, tebal: bool) {
         if tebal {
-            self.k.bulat(q, 22.0, muka(30, 23, 38, 0.97));
+            self.k.bulat(q, 22.0, muka(27, 0.97));
             self.catat_kena(q, id("panel-alas"), "", None);
         }
         self.k.kaca(q, 22.0);
@@ -1789,7 +1789,7 @@ impl App {
         let b = kotak(q.x + 12.0, q.y + 12.0, 238.0, 38.0);
         self.catat_kena(b, id("tab-alas"), "", None);
         let pekat = 0.66 + 0.31 * (self.gulir_mut(if self.panel_antre { 3 } else { 2 }).y / 60.0).clamp(0.0, 1.0);
-        self.k.bulat(b, 19.0, muka(24, 18, 31, pekat));
+        self.k.bulat(b, 19.0, muka(21, pekat));
         self.k.tepi(b, 19.0, 0.5);
         let kini = if !self.panel_antre { 0 } else if self.lkp.riwayat { 2 } else { 1 };
         for (i, (n, x, w)) in [("Now playing", 3.0, 104.0), ("Queue", 107.0, 63.0), ("Recent", 170.0, 65.0)].into_iter().enumerate() {
@@ -1802,7 +1802,7 @@ impl App {
             self.k.bulat(c, 16.0, putih(if kini == i { 0.24 } else { 0.1 * s }));
             self.teks_tengah(n, gaya(13.5, 700), c, putih(1.0))
         }
-        self.k.bulat(kotak(q.kanan() - 50.0, q.y + 12.0, 38.0, 38.0), 19.0, muka(24, 18, 31, pekat));
+        self.k.bulat(kotak(q.kanan() - 50.0, q.y + 12.0, 38.0, 38.0), 19.0, muka(21, pekat));
         self.tombol_ikon(ikon::SILANG, q.kanan() - 31.0, q.y + 31.0, 19.0, 18.0, putih(0.95), "Close panel", |a| {
             let n = a.panel_antre;
             a.atur_panel(false, n)
@@ -2305,7 +2305,7 @@ impl App {
         let bw = 780.0f32.min(w * 0.94);
         let b = kotak((w - bw) / 2.0, h - 116.0 + 24.0 * (1.0 - t), bw, 100.0);
         self.catat_kena(b, id("bar-alas"), "", None);
-        self.k.bulat(b, 34.0, warna(15, 11, 20, 0.34 * t));
+        self.k.bulat(b, 34.0, warna(12, 12, 14, 0.34 * t));
         self.k.bulat_gradasi(b, 34.0, (b.x, b.y), (b.x + b.w * 0.2, b.bawah()), &[(0.0, putih(0.2 * t)), (1.0, putih(0.07 * t))]);
         self.k.tepi(b, 34.0, t);
         if t < 0.6 {
@@ -2380,7 +2380,7 @@ impl App {
         let q = kotak(q.x, q.y, q.w, q.h.min(self.t - q.y - 12.0));
         self.catat_kena(q, id("baru-dicari"), "", None);
         self.k.bayang(q, 20.0, 20.0, 0.42);
-        self.k.bulat(q, 20.0, muka(36, 29, 45, 0.985));
+        self.k.bulat(q, 20.0, muka(33, 0.985));
         self.k.tepi(q, 20.0, 1.0);
         self.batas = q;
         self.k.potong_mulai(q.dalam(1.0));
@@ -2420,7 +2420,7 @@ impl App {
             let w = self.k.lebar(&t, gaya(14.0, 700)).min(280.0);
             let q = kotak(kx + 12.0, ky + 10.0, w + 28.0, 34.0);
             self.k.bayang(q, 17.0, 10.0, 0.35);
-            self.k.bulat(q, 17.0, muka(46, 38, 57, 0.97));
+            self.k.bulat(q, 17.0, muka(42, 0.97));
             self.k.tepi(q, 17.0, 0.8);
             self.k.tulis(&t, gaya(14.0, 700), q.x + 14.0, q.y + 8.0, w, putih(1.0));
         }
@@ -2472,7 +2472,7 @@ impl App {
         let q = kotak(x, y, w, h);
         let al = self.catat_kena(q, id("opsi"), "", None);
         self.k.bayang(q, 20.0, 20.0, 0.42 * a);
-        self.k.bulat(q, 20.0, muka(36, 29, 45, 0.985 * a));
+        self.k.bulat(q, 20.0, muka(33, 0.985 * a));
         self.k.bulat_gradasi(q, 20.0, (q.x, q.y), (q.x + 60.0, q.y + 160.0), &[(0.0, putih(0.09 * a)), (1.0, putih(0.0))]);
         self.k.tepi(q, 20.0, a);
         let _ = al;
@@ -2545,7 +2545,7 @@ impl App {
         let q = kotak((self.w - lb) / 2.0, (self.t - tg) / 2.0, lb, tg);
         self.catat_kena(q, id("dialog"), "", None);
         self.k.bayang(q, 28.0, 30.0, 0.5);
-        self.k.bulat(q, 28.0, muka(37, 29, 46, 1.0));
+        self.k.bulat(q, 28.0, muka(33, 1.0));
         self.k.tepi(q, 28.0, 1.0);
         self.k.tulis("Keyboard shortcuts", gaya(21.0, 800), q.x + 26.0, q.y + 24.0, lb - 90.0, putih(1.0));
         self.tombol_ikon(ikon::SILANG, q.kanan() - 38.0, q.y + 38.0, 19.0, 18.0, putih(0.9), "Close", |a| a.mundur());
@@ -2584,7 +2584,7 @@ impl App {
         let q = kotak((self.w - lb) / 2.0, (self.t - tg) / 2.0, lb, tg);
         self.catat_kena(q, id("dialog"), "", None);
         self.k.bayang(q, 28.0, 30.0, 0.5);
-        self.k.bulat(q, 28.0, muka(37, 29, 46, 1.0));
+        self.k.bulat(q, 28.0, muka(33, 1.0));
         self.k.tepi(q, 28.0, 1.0);
         self.k.tulis(&judul, gaya(21.0, 800), q.x + 24.0, q.y + 22.0, lb - 48.0, putih(1.0));
         let (mut ya, mut hapus, mut bisa) = ("Save", false, isi);
@@ -2674,7 +2674,7 @@ impl App {
         let y = if q.y > self.t / 2.0 { q.y - 38.0 } else { q.bawah() + 8.0 };
         let b = kotak(x, y, w, 30.0);
         self.k.bayang(b, 10.0, 8.0, 0.3 * a);
-        self.k.bulat(b, 10.0, muka(46, 38, 57, 0.98 * a));
+        self.k.bulat(b, 10.0, muka(42, 0.98 * a));
         self.k.tepi(b, 10.0, 0.7 * a);
         self.k.tulis(&t, g, b.x + 11.0, b.y + 6.5, w - 18.0, putih(a));
     }
