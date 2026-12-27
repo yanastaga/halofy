@@ -615,7 +615,8 @@ fn suka(mulai: Option<&str>) -> Result<(), String> {
     let l = &l[awal..l.len().min(awal + 500)];
     main(json!({ "uris": l, "offset": {"position": i - awal} }))
 }
-pub fn putar(_: &Pusat, u: &str, dari_antrean: bool, dari: &str) -> Result<(), String> {
+/// `sebaris` = lagu lain di daftar tempat lagu itu diklik. Dikirim sekaligus: lagu yang dititip ke antrean lalu dilompati bisa kalah cepat, sehingga yang terputar lagu lain.
+pub fn putar(_: &Pusat, u: &str, dari_antrean: bool, dari: &str, sebaris: &[String]) -> Result<(), String> {
     soloist::siap()?;
     if !dari_antrean {
         soloist::dari_suka(u == SUKA || dari == SUKA)
@@ -627,8 +628,6 @@ pub fn putar(_: &Pusat, u: &str, dari_antrean: bool, dari: &str) -> Result<(), S
     if jenis(u) != "track" && jenis(u) != "episode" {
         return langsung();
     }
-    let k = soloist::keadaan();
-    let asal = if !dari.is_empty() { dari.to_string() } else if dari_antrean { String::new() } else { k.asal.clone() };
     if dari_antrean {
         let v = soloist::antre()?;
         let i = daftar(&v["next_tracks"]).iter().position(|x| t(x, "uri") == u).ok_or("The queue just changed. Try again.")?;
@@ -646,11 +645,8 @@ pub fn putar(_: &Pusat, u: &str, dari_antrean: bool, dari: &str) -> Result<(), S
     if !dari.is_empty() && ["playlist", "album"].contains(&jenis(dari)) {
         return main(json!({"context_uri": dari, "offset": {"uri": u}}));
     }
-    let selip = !asal.is_empty() && k.aktif && k.main && soloist::antre().is_ok_and(|v| !daftar(&v["next_tracks"]).iter().any(|x| t(x, "provider") == "queue"));
-    if selip && jenis(u) == "track" {
-        soloist::perintah(json!({"command": "add_to_queue", "uri": u}))?;
-        std::thread::sleep(Duration::from_millis(250));
-        return soloist::perintah(json!({"command": "skip_next"})).map(drop);
+    if let Some(i) = sebaris.iter().position(|x| x == u) {
+        return main(json!({"uris": sebaris, "offset": {"position": i}}));
     }
     langsung()
 }

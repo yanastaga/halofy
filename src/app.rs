@@ -1230,6 +1230,10 @@ impl App {
             .collect()
     }
 
+    fn sebaris(&mut self, u: &str) -> Vec<String> {
+        let b = self.h().bagian.iter().find(|b| b.l.iter().any(|x| x.u == u));
+        b.map_or(vec![], |b| b.l.iter().filter(|x| x.lagu()).map(|x| x.u.clone()).take(100).collect())
+    }
     pub fn putar(&mut self, x: &Item, id: u64, antre: bool, dari: Option<Isi>) {
         if self.sibuk.is_some() {
             return;
@@ -1244,16 +1248,17 @@ impl App {
             self.catat(&c)
         }
         let (p, u) = (self.p.clone(), x.u.clone());
+        let sebaris = if x.lagu() && !antre && asal.is_empty() && self.rumah { self.sebaris(&x.u) } else { vec![] };
         #[cfg(feature = "uji")]
         let kerja = move || {
             if crate::fitur::tiruan() {
-                return cari::putar(&p, &u, antre, &asal);
+                return cari::putar(&p, &u, antre, &asal, &sebaris);
             }
             println!("putar {u} antre={antre} dari={asal} {}", p.dengar.load(std::sync::atomic::Ordering::Relaxed));
             String::from("{}")
         };
         #[cfg(not(feature = "uji"))]
-        let kerja = move || cari::putar(&p, &u, antre, &asal);
+        let kerja = move || cari::putar(&p, &u, antre, &asal, &sebaris);
         self.tanya(kerja, |a, v| {
             a.sibuk = None;
             match salah(&v) {

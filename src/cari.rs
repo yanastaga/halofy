@@ -1077,7 +1077,7 @@ fn ubah(a: &[&str]) -> Result<String, String> {
     cli_teks(a).map(|_| "{}".into())
 }
 
-pub fn putar(p: &Pusat, u: &str, dari_antrean: bool, dari: &str) -> String {
+pub fn putar(p: &Pusat, u: &str, dari_antrean: bool, dari: &str, sebaris: &[String]) -> String {
     if !sah(u) {
         return json!({"salah": "Unknown song."}).to_string();
     }
@@ -1086,7 +1086,7 @@ pub fn putar(p: &Pusat, u: &str, dari_antrean: bool, dari: &str) -> String {
         return json!({"salah": "Wait for the ad to finish first."}).to_string();
     }
     if soloist::nyala() {
-        let r = web::putar(p, u, dari_antrean, if sah(dari) { dari } else { "" });
+        let r = web::putar(p, u, dari_antrean, if sah(dari) { dari } else { "" }, sebaris);
         if let Err(e) = &r {
             catat(format!("gagal memutar: {e}"))
         }
