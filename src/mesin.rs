@@ -345,6 +345,10 @@ impl Kanvas {
         self.c.borrow_mut().clear_rect(0, 0, w, t, Color::rgbaf(0.0, 0.0, 0.0, 0.0))
     }
     pub fn selesai(&self) -> Hasil<()> {
+        self.selesai_dengan(|| {})
+    }
+    /// `atas` digambar langsung ke layar, tidak ikut tersimpan di `isi`, jadi bisa diulang tanpa melukis latarnya.
+    pub fn selesai_dengan(&self, atas: impl FnOnce()) -> Hasil<()> {
         let (w, t) = self.ukuran.get();
         {
             let mut c = self.c.borrow_mut();
@@ -360,8 +364,10 @@ impl Kanvas {
                     c.stroke_path(&kotak_bulat(q.dalam(t / 2.0), r - t / 2.0), &Paint::color(Color::rgbaf(1.0, 1.0, 1.0, 0.14)).with_line_width(t))
                 }
             }
-            c.flush_to_output(());
         }
+        self.pindah(None);
+        atas();
+        self.c.borrow_mut().flush_to_output(());
         #[cfg(feature = "uji")]
         self.potret();
         self.layar.tukar();

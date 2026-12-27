@@ -323,7 +323,8 @@ impl Jendela {
             let cuplik = a.mengisi || a.gerak_cuplik || !a.judul_jalan.is_empty();
             let nada = a.nada_bar() && depan;
             crate::suara::aktif_bar(nada);
-            let s = !gerak && !a.gerak_tinggi && (cuplik || nada) && depan && a.atas_kosong() && a.kapan_penuh.elapsed().as_millis() < 70;
+            let nada = nada || !a.batang.is_empty();
+            let s = !gerak && !a.gerak_tinggi && (cuplik || nada) && depan && a.atas_kosong() && a.kapan_penuh.elapsed().as_millis() < if cuplik { 70 } else { 50 };
             let n = if gerak { 8 } else if cuplik || a.gerak_tinggi { 16 } else if nada { 33 } else if !a.main { 160 } else if a.rumah { 83 } else { 33 };
             let n = if n == 83 { a.lirik.berikut(a.posisi()).map_or(n, |t| (t.max(8.0) as u64).min(n)) } else { n };
             (s, if depan { n } else if tertutup { 1000 } else { n.max(if a.rumah { 250 } else { 66 }) })

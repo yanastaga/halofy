@@ -148,6 +148,7 @@ impl App {
         self.gerak = self.g.terima(&self.k);
         self.gerak_tinggi = false;
         self.judul_jalan.clear();
+        self.batang.clear();
         (self.mengisi, self.gerak_cuplik, self.petak, self.tadi_sebagian, self.kapan_penuh) = (false, false, None, false, Instant::now());
         let (x, y) = self.kursor;
         let p = self.kena.iter().rev().find(|e| e.q.isi(x, y)).map_or(0, |e| e.id);
@@ -158,6 +159,7 @@ impl App {
             let n = self.ke;
             self.naik.retain(|_, v| n - v.1 < 300)
         }
+        self.batang_atas = self.main && self.atas_kosong() && self.lkp.pilih.is_empty() && !(self.w < 1120.0 && self.panel) && !self.st.tenang;
         self.kena.clear();
         self.sasaran.clear();
         self.sela.clear();
@@ -190,7 +192,7 @@ impl App {
         self.besar_gambar();
         atur_terang(false);
         self.gerak |= self.g.memudar();
-        self.k.selesai()?;
+        self.selesai()?;
         Ok(self.gerak)
     }
 
@@ -233,8 +235,17 @@ impl App {
         atur_terang(false);
         self.kena.truncate(n);
         self.batas = kotak(0.0, 0.0, self.w, self.t);
-        self.k.selesai()?;
+        self.selesai()?;
         Ok(self.gerak)
+    }
+    fn selesai(&self) -> Hasil<()> {
+        self.k.selesai_dengan(|| {
+            atur_terang(self.st.terang);
+            for (x, y, z, q) in &self.batang {
+                self.k.potong(*q, || self.batang_gambar(*x, *y, *z))
+            }
+            atur_terang(false);
+        })
     }
     fn judul_sebagian(&mut self, l: Vec<(String, Gaya, Kotak, Warna)>, bar: Kotak) {
         for (t, g, q, c) in l {
@@ -736,10 +747,20 @@ impl App {
         self.bilah(d, 0)
     }
     fn nada(&mut self, x: f32, y: f32, z: f32) {
-        let t = if self.main { self.mentah() as f32 / 1000.0 } else { 0.0 };
+        if self.batang_atas {
+            let q = kotak(x - 1.0, y - 12.0 * z - 1.0, 16.0 * z + 2.0, 12.0 * z + 2.0).iris(self.batas);
+            if q.w > 0.0 && q.h > 0.0 {
+                self.batang.push((x, y, z, q))
+            }
+            return;
+        }
+        self.batang_gambar(x, y, z)
+    }
+    fn batang_gambar(&self, x: f32, y: f32, z: f32) {
+        let t = self.lahir().elapsed().as_secs_f64();
         for i in 0..4 {
             let f = i as f32;
-            let h = if self.main { 3.0 + 9.0 * (0.5 + 0.5 * (t * (5.1 + f * 1.3) + f * 1.9).sin()) } else { 3.0 };
+            let h = if self.main { 3.0 + 9.0 * (0.5 + 0.5 * (t * (5.1 + i as f64 * 1.3) + i as f64 * 1.9).sin() as f32) } else { 3.0 };
             self.k.bulat(kotak(x + f * 4.2 * z, y - h * z, 2.6 * z, h * z), 1.3, hijau())
         }
     }
