@@ -27,7 +27,7 @@ const snap=()=>({type:"playback_state",status:S.l.length?(S.main?"playing":"paus
 const auth=()=>({type:"auth_state",logged_in:S.masuk,is_active:S.aktif,device_name:"Halofy"});
 const fr=(o,op=1)=>{const b=Buffer.from(typeof o=="string"?o:JSON.stringify(o));const h=b.length<126?Buffer.from([0x80|op,b.length]):b.length<65536?Buffer.from([0x80|op,126,b.length>>8,b.length&255]):null;return Buffer.concat([h,b])};
 const siar=o=>ws.forEach(s=>s.write(fr(o)));const semua=()=>{siar(snap());siar({type:"position_sync",position:ps()})};
-const mulai=(l,i,c)=>{S.l=l;S.i=i;S.ctx=c;S.main=true;S.aktif=true;tandai(0);semua()};
+const mulai=(l,i,c)=>{S.acak=false;S.l=l;S.i=i;S.ctx=c;S.main=true;S.aktif=true;tandai(0);semua()};
 const lanjut=()=>{if(S.ant.length){S.l.splice(S.i+1,0,S.ant.shift())}S.i=(S.i+1)%S.l.length;tandai(0);semua()};
 setInterval(()=>{if(S.main&&S.l.length&&pos()>lagu(S.l[S.i]).duration_ms)lanjut()},500);
 function cmd(c,s){st.log.push("ws "+c.command+(c.uri?" "+c.uri:"")+("enabled"in c?" "+c.enabled:"")+("volume"in c?" "+c.volume:"")+("position_ms"in c?" "+c.position_ms:""));

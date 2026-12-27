@@ -33,6 +33,9 @@ pub struct Lengkap {
     memintar: bool,
     terselip: bool,
     ingin_acak: Option<bool>,
+    jaga_acak: Option<bool>,
+    jaga_ke: u32,
+    diputar: Option<(String, Instant)>,
 }
 struct Ubahan {
     u: String,
@@ -352,9 +355,42 @@ impl App {
         self.pustaka.iter().chain(b.into_iter().flat_map(|b| b.untuk.iter().chain(&b.mix).chain(&b.radio).chain(&b.artis))).find(cocok).cloned().or_else(|| self.hal.iter().filter(|h| h.k == K::Isi && h.judul == self.dari).map(|h| h.x.clone()).next()).or_else(|| self.riwayat().iter().find(cocok).cloned())
     }
     pub fn mode_acak(&self) -> usize {
-        if !self.lkp.ingin_acak.unwrap_or(self.d.acak) { 0 } else if self.ya("pintar") { 2 } else { 1 }
+        if !self.lkp.ingin_acak.or(self.lkp.jaga_acak).unwrap_or(self.d.acak) { 0 } else if self.ya("pintar") { 2 } else { 1 }
+    }
+    /// Klik kedua dari klik dobel tidak boleh mengulang lagu yang baru saja dimulai.
+    pub fn baru_diputar(&mut self, u: &str) -> bool {
+        let ya = self.lkp.diputar.as_ref().is_some_and(|(l, t)| l == u && t.elapsed().as_millis() < 1500);
+        if !ya {
+            self.lkp.diputar = Some((u.into(), Instant::now()))
+        }
+        ya
+    }
+    pub fn gagal_diputar(&mut self) {
+        (self.lkp.diputar, self.lkp.jaga_acak) = (None, None)
+    }
+    pub fn jaga_acak(&mut self) {
+        if self.lkp.jaga_acak.is_none() && self.d.acak {
+            self.lkp.jaga_acak = Some(true)
+        }
+    }
+    /// Spotify mematikan shuffle tiap kali daftar lagu baru diputar, jadi dinyalakan lagi sesudah lagunya mulai.
+    pub fn pulihkan_acak(&mut self) {
+        self.lkp.jaga_ke += 1;
+        let ke = self.lkp.jaga_ke;
+        for ms in [1200, 3000] {
+            self.tunda(ms, move |a| {
+                if a.lkp.jaga_acak == Some(true) && !a.d.acak {
+                    a.d.acak = true;
+                    a.suruh("acak 1")
+                }
+                if ms == 3000 && a.lkp.jaga_ke == ke {
+                    a.lkp.jaga_acak = None
+                }
+            })
+        }
     }
     pub fn atur_acak(&mut self, m: usize) {
+        self.lkp.jaga_acak = None;
         self.setelan["pintar"] = (m == 2).into();
         self.simpan_setelan();
         if !self.ada_lagu() {

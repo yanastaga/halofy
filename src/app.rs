@@ -1239,10 +1239,13 @@ impl App {
         b.map_or(vec![], |b| b.l.iter().filter(|x| x.lagu()).map(|x| x.u.clone()).take(100).collect())
     }
     pub fn putar(&mut self, x: &Item, id: u64, antre: bool, dari: Option<Isi>) {
-        if self.sibuk.is_some() {
+        if self.sibuk.is_some() || !antre && self.baru_diputar(&x.u) {
             return;
         }
         self.sibuk = Some(id);
+        if !antre {
+            self.jaga_acak()
+        }
         if self.h().k == K::Cari && self.rumah && !antre {
             self.catat_cari(x)
         }
@@ -1266,8 +1269,14 @@ impl App {
         self.tanya(kerja, |a, v| {
             a.sibuk = None;
             match salah(&v) {
-                Some(e) => a.kabari(e),
-                None => a.kini_tunda(1000),
+                Some(e) => {
+                    a.gagal_diputar();
+                    a.kabari(e)
+                }
+                None => {
+                    a.pulihkan_acak();
+                    a.kini_tunda(1000)
+                }
             }
         })
     }
