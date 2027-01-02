@@ -396,6 +396,20 @@ pub fn cari(q: &str, jenis: &str, mulai: usize) -> String {
         Ok(json!({"lagu": unik(&v["tracks"]), "artis": unik(&v["artists"]), "album": unik(&v["albums"]), "playlist": unik(&v["playlists"]), "podcast": unik(&v["shows"]), "episode": unik(&v["episodes"])}).to_string())
     }))
 }
+pub fn artis_album(u: &str, n: &str) -> String {
+    if soloist::nyala() && sah(u) && u.starts_with("spotify:artist:") {
+        return jawab(simpanan().ambil(&format!("artis-album {u}"), || {
+            let v = cli(&["artist", "albums", u, "--limit", "60"])?;
+            Ok(json!({"album": unik(&v["albums"])}).to_string())
+        }));
+    }
+    let v: Value = serde_json::from_str(&cari(n, "album", 0)).unwrap_or_default();
+    if v["salah"].is_string() {
+        return v.to_string();
+    }
+    let l: Vec<Value> = daftar(&v["album"]).iter().filter(|x| t(x, "a").split(", ").any(|a| a.eq_ignore_ascii_case(n))).cloned().collect();
+    json!({"album": l}).to_string()
+}
 pub fn antrean() -> String {
     jawab(cli(&["queue", "list"]).map(|v| {
         let l: Vec<Value> = daftar(&v["next_tracks"])

@@ -231,6 +231,7 @@ pub fn jalankan(a: &[&str]) -> Result<Value, String> {
         ["me", ..] => aku(),
         ["search", q, ..] => cari(q, pilihan(a, "--type").unwrap_or(""), angka(a, "--offset", 0)),
         ["lookup", ..] => lihat(&a[1..].iter().take_while(|x| !x.starts_with("--")).copied().collect::<Vec<_>>()),
+        ["artist", "albums", u, ..] => album_artis(u, angka(a, "--offset", 0), angka(a, "--limit", 60)),
         ["playlist", "get", u, ..] if a.contains(&"--no-tracks") => meta(u),
         ["playlist", "get", u, ..] => isi(u, angka(a, "--offset", 0), angka(a, "--limit", 100)),
         ["playlist", "add", u, l] => tambah(u, &[l], None),
@@ -285,6 +286,36 @@ fn cari(q: &str, j: &str, awal: usize) -> Result<Value, String> {
         o.insert(k.into(), l.iter().flat_map(|v| banyak(&v[k]["items"])).collect());
     }
     Ok(o.into())
+}
+fn album_artis(u: &str, awal: usize, maks: usize) -> Result<Value, String> {
+    let id = nomor(u);
+    let maks = maks.clamp(1, 100);
+    let (mut l, mut semua, mut ke) = (vec![], usize::MAX, awal);
+    while l.len() < maks && ke < semua {
+        let p = (maks - l.len()).min(10);
+        match kirim("GET", &format!("artists/{id}/albums?include_groups=album,single,compilation&limit={p}&offset={ke}"), Isi::Kosong) {
+            Ok(v) => {
+                semua = v["total"].as_u64().unwrap_or(0) as usize;
+                let x = daftar(&v["items"]);
+                if x.is_empty() {
+                    break;
+                }
+                ke += x.len();
+                l.extend_from_slice(x);
+            }
+            Err(_) if !l.is_empty() => break,
+            Err(e) => return Err(e.1),
+        }
+    }
+    let mut o: Vec<Value> = vec![];
+    for x in &l {
+        if let Some(b) = baris(x, None) {
+            if !o.iter().any(|y| y["uri"] == b["uri"]) {
+                o.push(b);
+            }
+        }
+    }
+    Ok(json!({"albums": o, "total": if semua == usize::MAX { o.len() } else { semua }}))
 }
 /// Keterangan beberapa alamat. Yang sudah dikenal tidak ditanyakan lagi, karena tiap barang mengurangi jatah.
 fn lihat(l: &[&str]) -> Result<Value, String> {

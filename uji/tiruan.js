@@ -87,6 +87,7 @@ if(p=="/v1/episodes")return j({episodes:q.get("ids").split(",").map(x=>{const i=
   if(r.method=="DELETE"){const h=J.items.map(x=>nu(x.uri));P.l=P.l.filter(x=>!h.includes(x));return j({snapshot_id:"s"})}
   if(r.method=="PUT"){const n=J.range_length||1,x=P.l.splice(J.range_start,n);P.l.splice(J.insert_before-(J.insert_before>J.range_start?n:0),0,...x);return j({snapshot_id:"s"})}}
  if(a[0]=="albums"&&a[1]){const l=[3,26,49,72];if(a[2])return j(hal(l,q,lagu));return j({...album(nu("::"+a[1])),tracks:{total:4,items:l.map(i=>{const t=lagu(i);delete t.album;return t})}})}
+ if(a[0]=="artists"&&a[2]=="albums"){const i=nu("::"+a[1]);return j(hal([...Array(23).keys()].filter(k=>k%9==i%9||k<12),q,album,10))}
  if(a[0]=="shows"&&a[2])return j(hal([...Array(30).keys()],q,i=>({uri:"spotify:episode:"+id("Ep",i),id:id("Ep",i),name:"Episode "+(30-i)+": Notes on Quiet Records",type:"episode",duration_ms:9e5+i*6e4,release_date:tgl(i*7),description:"A talk about records.",images:im(i),resume_point:{fully_played:i==2,resume_position_ms:i==1?3e5:0}})));
  if(q.get("ids")){const F={tracks:lagu,albums:album,artists:artis}[a[0]];if(F)return j({[a[0]]:q.get("ids").split(",").map(x=>F(nu("::"+x)))})}
  e(404,"tidak ada "+p)})}).listen(8990,"127.0.0.1",()=>console.log("siap"));

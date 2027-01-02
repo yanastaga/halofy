@@ -1162,13 +1162,24 @@ impl App {
                     y = atas + b.l.len().div_ceil(k as usize) as f32 * (t + 6.0) + 16.0
                 }
                 Rupa::Daftar => {
-                    for (i, y2) in b.l.iter().enumerate() {
+                    let populer = artis && b.judul == "Popular";
+                    let n_tampil = if populer && !h.populer_luas { b.l.len().min(5) } else { b.l.len() };
+                    for (i, y2) in b.l.iter().take(n_tampil).enumerate() {
                         let b = kotak(x - 8.0, atas + i as f32 * tb, w + 16.0, tb);
                         if tampak(b.y, tb) {
                             self.baris_lagu(y2, b, Baris { putar: artis && w > 560.0, ..Default::default() })
                         }
                     }
-                    y = atas + b.l.len() as f32 * tb + 18.0
+                    y = atas + n_tampil as f32 * tb;
+                    if populer && b.l.len() > 5 {
+                        let t = if h.populer_luas { "Show less" } else { "See more" };
+                        let lt = self.k.lebar(t, gaya(14.0, 700));
+                        if tampak(y, 32.0) {
+                            self.tautan(t, gaya(14.0, 700), (x + 4.0, y + 6.0, lt + 4.0), putih(0.76), id(("populer-luas", id_hal)), |a| a.h().populer_luas = !a.h().populer_luas);
+                        }
+                        y += 32.0
+                    }
+                    y += 18.0
                 }
             }
         }

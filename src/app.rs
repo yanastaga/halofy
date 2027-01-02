@@ -208,6 +208,7 @@ pub struct Halaman {
     pub disko: Vec<Isi>,
     pub disko_j: u8,
     pub disko_k: (u8, usize),
+    pub populer_luas: bool,
     pub suka_artis: Vec<Isi>,
 }
 
@@ -1624,34 +1625,53 @@ impl App {
         }
     }
     fn muat_artis(&mut self, id: u64, n: String) {
+        let u = self.cari_hal(id).map_or(String::new(), |h| h.x.u.clone());
         let n2 = n.clone();
         self.tanya(move || cari::suka_artis(&n2), move |a, v| {
             if let Some(h) = a.cari_hal(id) {
                 h.suka_artis = butir(&v["lagu"])
             }
         });
+        let q = format!("artist:\"{}\"", n.replace('"', ""));
         self.kerja(
             move || {
-                std::thread::scope(|s| ["track", "album", "artist"].map(|t| s.spawn(|| nilai(cari::cari(&n, t, 0)))).map(|j| j.join().unwrap_or(Value::Null)))
+                std::thread::scope(|s| {
+                    let t = s.spawn(|| {
+                        let v = nilai(cari::cari(&q, "track", 0));
+                        if salah(&v).is_some() || butir(&v["lagu"]).iter().any(|y| y.a.split(", ").any(|a| a.eq_ignore_ascii_case(&n))) {
+                            v
+                        } else {
+                            nilai(cari::cari(&n, "track", 0))
+                        }
+                    });
+                    let b = s.spawn(|| nilai(cari::artis_album(&u, &n)));
+                    let d = s.spawn(|| nilai(cari::cari(&n, "artist", 0)));
+                    [t, b, d].map(|j| j.join().unwrap_or(Value::Null))
+                })
             },
             move |a, [l, b, d]| {
                 let Some(h) = a.cari_hal(id) else { return };
-                if let Some(e) = salah(&l) {
-                    return h.pesan = e;
-                }
                 let n = h.x.n.clone();
-                let punya = |v: &Value| butir(v).into_iter().filter(|y| y.a.split(", ").any(|a| a == n)).collect::<Vec<_>>();
+                let punya = |v: &Value| butir(v).into_iter().filter(|y| y.a.split(", ").any(|a| a.eq_ignore_ascii_case(&n))).collect::<Vec<_>>();
                 let mut ada = HashSet::new();
+                let populer: Vec<Isi> = punya(&l["lagu"]).into_iter().filter(|x| ada.insert((x.n.to_lowercase(), x.a.clone()))).take(10).collect();
+                let mut ada_alb = HashSet::new();
+                let disko: Vec<Isi> = butir(&b["album"]).into_iter().filter(|x| ada_alb.insert(x.u.clone())).collect();
+                if let Some(e) = salah(&l) {
+                    if disko.is_empty() {
+                        return h.pesan = e;
+                    }
+                }
                 h.bagian = [
-                    bagian("Popular", punya(&l["lagu"]).into_iter().filter(|x| ada.insert((x.n.to_lowercase(), x.a.clone()))).take(10).collect(), Rupa::Daftar),
-                    bagian("Discography", punya(&b["album"]), Rupa::Jajar),
+                    bagian("Popular", populer, Rupa::Daftar),
+                    bagian("Discography", disko.clone(), Rupa::Jajar),
                     bagian("Fans also like", serupa(&n, butir(&d["artis"])), Rupa::Jajar),
                 ]
                 .into_iter()
                 .flatten()
                 .collect();
-                h.pesan = if h.bagian.is_empty() { "Couldn't find songs, but the Play button still works.".into() } else { String::new() };
-                h.disko = punya(&b["album"]);
+                h.pesan = if h.bagian.is_empty() { salah(&b).unwrap_or_else(|| "Couldn't find songs, but the Play button still works.".into()) } else { String::new() };
+                h.disko = disko;
                 h.disko_k = (9, 0);
                 let l = h.disko.clone();
                 a.minta(&l)
@@ -1660,12 +1680,12 @@ impl App {
     }
     fn album_lain(&mut self, id: u64) {
         let Some(x) = self.cari_hal(id).and_then(|h| h.artis.first().cloned()) else { return };
-        let n = x.n.clone();
+        let (u, n) = (x.u.clone(), x.n.clone());
         let n2 = n.clone();
-        self.tanya(move || cari::cari(&n2, "album", 0), move |a, v| {
+        self.tanya(move || cari::artis_album(&u, &n2), move |a, v| {
             let Some(h) = a.cari_hal(id) else { return };
             let u = h.x.u.clone();
-            h.bagian = bagian(&format!("More by {n}"), butir(&v["album"]).into_iter().filter(|y| y.u != u && y.a.split(", ").any(|a| a == n)).collect(), Rupa::Jajar).into_iter().collect();
+            h.bagian = bagian(&format!("More by {n}"), butir(&v["album"]).into_iter().filter(|y| y.u != u).collect(), Rupa::Jajar).into_iter().collect();
             let l: Vec<Isi> = h.bagian.iter().flat_map(|b| b.l.clone()).collect();
             a.minta(&l)
         })
